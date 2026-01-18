@@ -5,7 +5,7 @@ import 'package:go_router/go_router.dart';
 
 /// AuthoritiesDashboardScreen - shows all reports submitted by citizens
 class AuthoritiesDashboardScreen extends StatefulWidget {
-  const AuthoritiesDashboardScreen({Key? key}) : super(key: key);
+  const AuthoritiesDashboardScreen({super.key});
 
   @override
   State<AuthoritiesDashboardScreen> createState() => _AuthoritiesDashboardScreenState();

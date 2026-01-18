@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 class AuthoritiesScreen extends StatelessWidget {
-  const AuthoritiesScreen({Key? key}) : super(key: key);
+  const AuthoritiesScreen({super.key});
 
   @override
   Widget build(BuildContext context) {

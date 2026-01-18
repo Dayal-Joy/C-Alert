@@ -16,7 +16,7 @@ import '../providers/auth_provider.dart';
 /// - Auto-navigation after permissions are granted
 /// - Provider-friendly architecture for future integration
 class SplashScreen extends StatefulWidget {
-  const SplashScreen({Key? key}) : super(key: key);
+  const SplashScreen({super.key});
 
   @override
   State<SplashScreen> createState() => _SplashScreenState();
@@ -156,7 +156,7 @@ class _SplashScreenState extends State<SplashScreen> {
                     'C-Alert',
                     style: Theme.of(context).textTheme.headlineLarge?.copyWith(
                           fontWeight: FontWeight.bold,
-                          color: colors.onBackground,
+                          color: colors.onSurface,
                         ),
                     textAlign: TextAlign.center,
                   ),

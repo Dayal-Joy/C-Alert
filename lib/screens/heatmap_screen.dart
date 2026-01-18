@@ -12,7 +12,7 @@ import 'package:google_maps_flutter/google_maps_flutter.dart';
 /// - Location-based filtering
 /// - Real-time data updates capability
 class HeatmapScreen extends StatefulWidget {
-  const HeatmapScreen({Key? key}) : super(key: key);
+  const HeatmapScreen({super.key});
 
   @override
   State<HeatmapScreen> createState() => _HeatmapScreenState();

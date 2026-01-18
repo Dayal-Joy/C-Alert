@@ -13,7 +13,7 @@ import 'package:permission_handler/permission_handler.dart';
 /// - Comprehensive error handling
 /// - Safety disclaimer text
 class ReportChoiceScreen extends StatefulWidget {
-  const ReportChoiceScreen({Key? key}) : super(key: key);
+  const ReportChoiceScreen({super.key});
 
   @override
   State<ReportChoiceScreen> createState() => _ReportChoiceScreenState();
@@ -255,7 +255,7 @@ class _ReportChoiceScreenState extends State<ReportChoiceScreen>
                   'Submit Evidence',
                   style: textTheme.headlineSmall?.copyWith(
                     fontWeight: FontWeight.bold,
-                    color: colors.onBackground,
+                    color: colors.onSurface,
                   ),
                 ),
 
@@ -363,7 +363,7 @@ class _ReportChoiceScreenState extends State<ReportChoiceScreen>
         child: Container(
           padding: const EdgeInsets.all(24),
           decoration: BoxDecoration(
-            color: colors.surfaceVariant,
+            color: colors.surfaceContainerHighest,
             borderRadius: BorderRadius.circular(16),
             border: Border.all(
               color: colors.outline.withOpacity(0.5),
@@ -394,7 +394,7 @@ class _ReportChoiceScreenState extends State<ReportChoiceScreen>
                 label,
                 style: textTheme.titleLarge?.copyWith(
                   fontWeight: FontWeight.bold,
-                  color: colors.onBackground,
+                  color: colors.onSurface,
                 ),
               ),
 

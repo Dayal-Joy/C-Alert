@@ -13,9 +13,9 @@ class SuccessScreen extends StatefulWidget {
   final String reportId;
 
   const SuccessScreen({
-    Key? key,
+    super.key,
     required this.reportId,
-  }) : super(key: key);
+  });
 
   @override
   State<SuccessScreen> createState() => _SuccessScreenState();
@@ -114,7 +114,7 @@ class _SuccessScreenState extends State<SuccessScreen>
                       'Report Submitted Successfully',
                       style: textTheme.headlineSmall?.copyWith(
                         fontWeight: FontWeight.bold,
-                        color: colors.onBackground,
+                        color: colors.onSurface,
                       ),
                       textAlign: TextAlign.center,
                     ),
@@ -182,7 +182,7 @@ class _SuccessScreenState extends State<SuccessScreen>
                     Container(
                       padding: const EdgeInsets.all(16),
                       decoration: BoxDecoration(
-                        color: colors.surfaceVariant.withOpacity(0.3),
+                        color: colors.surfaceContainerHighest.withOpacity(0.3),
                         borderRadius: BorderRadius.circular(12),
                       ),
                       child: Column(

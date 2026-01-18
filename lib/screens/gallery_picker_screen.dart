@@ -18,7 +18,7 @@ import 'package:permission_handler/permission_handler.dart';
 /// - Permission request and handling
 /// - Safe navigation and state management
 class GalleryPickerScreen extends StatefulWidget {
-  const GalleryPickerScreen({Key? key}) : super(key: key);
+  const GalleryPickerScreen({super.key});
 
   @override
   State<GalleryPickerScreen> createState() => _GalleryPickerScreenState();

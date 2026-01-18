@@ -23,10 +23,10 @@ class PreviewScreen extends StatefulWidget {
   final Map<String, dynamic> exifData;
 
   const PreviewScreen({
-    Key? key,
+    super.key,
     required this.imagePath,
     required this.exifData,
-  }) : super(key: key);
+  });
 
   @override
   State<PreviewScreen> createState() => _PreviewScreenState();
@@ -276,7 +276,7 @@ class _PreviewScreenState extends State<PreviewScreen> {
   ) {
     return Container(
       decoration: BoxDecoration(
-        color: colors.surfaceVariant,
+        color: colors.surfaceContainerHighest,
         borderRadius: BorderRadius.circular(12),
         border: Border.all(color: colors.outline.withOpacity(0.3)),
       ),
@@ -509,7 +509,7 @@ class _PreviewScreenState extends State<PreviewScreen> {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: colors.surfaceVariant.withOpacity(0.5),
+        color: colors.surfaceContainerHighest.withOpacity(0.5),
         borderRadius: BorderRadius.circular(12),
       ),
       child: Column(

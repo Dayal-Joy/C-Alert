@@ -6,7 +6,7 @@ import '../providers/auth_provider.dart';
 /// StartChoiceScreen - choose between Citizens and Authorities
 /// After choosing, the user is forwarded to the shared Login screen
 class StartChoiceScreen extends StatelessWidget {
-  const StartChoiceScreen({Key? key}) : super(key: key);
+  const StartChoiceScreen({super.key});
 
   @override
   Widget build(BuildContext context) {

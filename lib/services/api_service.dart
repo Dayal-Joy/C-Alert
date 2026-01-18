@@ -215,13 +215,13 @@ class ApiService {
       if (status >= 200 && status < 300) {
         return jsonResp;
       } else if (status >= 400 && status < 500) {
-        throw HttpException('Client error ${status}: ${jsonResp['message'] ?? body}');
+        throw HttpException('Client error $status: ${jsonResp['message'] ?? body}');
       } else if (status >= 500) {
-        throw HttpException('Server error ${status}: ${jsonResp['message'] ?? body}');
+        throw HttpException('Server error $status: ${jsonResp['message'] ?? body}');
       }
 
       // Fallback
-      throw HttpException('Unexpected response ${status}: $body');
+      throw HttpException('Unexpected response $status: $body');
     } finally {
       client.close();
     }

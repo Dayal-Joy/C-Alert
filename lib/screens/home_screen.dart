@@ -11,7 +11,7 @@ import 'package:go_router/go_router.dart';
 /// - Smooth tap animations (InkWell ripple effects)
 /// - Provider-friendly architecture for future user data integration
 class HomeScreen extends StatelessWidget {
-  const HomeScreen({Key? key}) : super(key: key);
+  const HomeScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -61,7 +61,7 @@ class HomeScreen extends StatelessWidget {
                     'Welcome Back!',
                     style: textTheme.headlineSmall?.copyWith(
                       fontWeight: FontWeight.bold,
-                      color: colors.onBackground,
+                      color: colors.onSurface,
                     ),
                     textAlign: TextAlign.center,
                   ),
@@ -117,7 +117,7 @@ class HomeScreen extends StatelessWidget {
                   Container(
                     padding: const EdgeInsets.all(16),
                     decoration: BoxDecoration(
-                      color: colors.surfaceVariant,
+                      color: colors.surfaceContainerHighest,
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: Row(
@@ -172,7 +172,7 @@ class HomeScreen extends StatelessWidget {
         child: Container(
           padding: const EdgeInsets.all(24),
           decoration: BoxDecoration(
-            color: isPrimary ? colors.primary : colors.surfaceVariant,
+            color: isPrimary ? colors.primary : colors.surfaceContainerHighest,
             borderRadius: BorderRadius.circular(16),
             border: isPrimary
                 ? null
@@ -196,7 +196,7 @@ class HomeScreen extends StatelessWidget {
                 label,
                 style: textTheme.titleLarge?.copyWith(
                   fontWeight: FontWeight.bold,
-                  color: isPrimary ? colors.onPrimary : colors.onBackground,
+                  color: isPrimary ? colors.onPrimary : colors.onSurface,
                 ),
                 textAlign: TextAlign.center,
               ),
