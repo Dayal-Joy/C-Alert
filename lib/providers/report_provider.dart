@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
-import '../services/db_service.dart';
+import '../services/supabase_service.dart';
+import '../services/exif_service.dart';
 
 /// Report model for managing submitted reports
 class Report {
@@ -31,32 +32,51 @@ class Report {
       'id': id,
       'description': description,
       'imagePath': imagePath,
-      'timestamp': timestamp.millisecondsSinceEpoch,
+      'timestamp': timestamp
+          .toIso8601String(), // Standarize on ISO for JSON/Supabase
       'latitude': latitude,
       'longitude': longitude,
       'authenticityScore': authenticityScore,
-      'isAnonymous': isAnonymous ? 1 : 0,
+      'isAnonymous': isAnonymous,
       'status': status,
     };
   }
 
   factory Report.fromMap(Map<String, dynamic> m) {
+    DateTime ts;
+    if (m['timestamp'] is int) {
+      ts = DateTime.fromMillisecondsSinceEpoch(m['timestamp'] as int);
+    } else if (m['timestamp'] is String) {
+      ts = DateTime.parse(m['timestamp'] as String);
+    } else {
+      ts = DateTime.now();
+    }
+
+    bool anon;
+    if (m['isAnonymous'] is bool) {
+      anon = m['isAnonymous'] as bool;
+    } else {
+      anon = (m['isAnonymous'] as int) == 1;
+    }
+
     return Report(
       id: m['id'] as String,
       description: m['description'] as String? ?? '',
       imagePath: m['imagePath'] as String? ?? '',
-      timestamp: DateTime.fromMillisecondsSinceEpoch(m['timestamp'] as int),
+      timestamp: ts,
       latitude: (m['latitude'] as num).toDouble(),
       longitude: (m['longitude'] as num).toDouble(),
-      authenticityScore: m['authenticityScore'] != null ? (m['authenticityScore'] as num).toDouble() : null,
-      isAnonymous: (m['isAnonymous'] as int) == 1,
+      authenticityScore: m['authenticityScore'] != null
+          ? (m['authenticityScore'] as num).toDouble()
+          : null,
+      isAnonymous: anon,
       status: m['status'] as String? ?? 'pending',
     );
   }
 }
 
 /// ReportProvider - Manages report state and upload process
-/// 
+///
 /// Tracks:
 /// - Selected image and EXIF data
 /// - Description and toggles
@@ -127,11 +147,18 @@ class ReportProvider extends ChangeNotifier {
     debugPrint('📱 Include device info: $_includeDeviceInfo');
   }
 
+  // Verification state
+  double? _distanceMismatch; // In meters, null if not calculated
+  bool get hasLocationMismatch =>
+      _distanceMismatch != null && _distanceMismatch! > 200; // 200m threshold
+  double? get distanceMismatch => _distanceMismatch;
+
   /// Fetch current location
   Future<void> fetchCurrentLocation() async {
     try {
       _isLocationLoading = true;
       _locationError = null;
+      _distanceMismatch = null; // Reset mismatch
       notifyListeners();
 
       // Request location permission
@@ -160,6 +187,32 @@ class ReportProvider extends ChangeNotifier {
         desiredAccuracy: LocationAccuracy.high,
         timeLimit: const Duration(seconds: 10),
       );
+
+      // Verify location consistency if EXIF data is available
+      if (_exifData.containsKey('latitude') &&
+          _exifData.containsKey('longitude')) {
+        final imgLat = _exifData['latitude'] as double?;
+        final imgLng = _exifData['longitude'] as double?;
+
+        if (imgLat != null && imgLng != null && _currentPosition != null) {
+          _distanceMismatch = ExifService.calculateDistance(
+            imgLat,
+            imgLng,
+            _currentPosition!.latitude,
+            _currentPosition!.longitude,
+          );
+
+          if (hasLocationMismatch) {
+            debugPrint(
+              '⚠️ Location mismatch: ${_distanceMismatch!.toStringAsFixed(1)}m',
+            );
+          } else {
+            debugPrint(
+              '✅ Location verified: Match within range (${_distanceMismatch!.toStringAsFixed(1)}m)',
+            );
+          }
+        }
+      }
 
       _isLocationLoading = false;
       notifyListeners();
@@ -192,17 +245,41 @@ class ReportProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Add submitted report to list
+  /// Submit report (simulates upload + persist)
+  Future<void> submitReport(Report report) async {
+    try {
+      _isUploading = true;
+      _uploadProgress = 0.0;
+      notifyListeners();
+
+      // Simulate upload progress
+      for (int i = 1; i <= 10; i++) {
+        await Future.delayed(const Duration(milliseconds: 100));
+        _uploadProgress = i / 10;
+        notifyListeners();
+      }
+
+      // Persist to Supabase
+      await SupabaseService().insertReport(report);
+
+      // Update local list
+      _reports.insert(0, report);
+      debugPrint('📝 Report submitted: ${report.id}');
+
+      _isUploading = false;
+      notifyListeners();
+    } catch (e) {
+      _isUploading = false;
+      notifyListeners();
+      debugPrint('❌ Failed to submit report: $e');
+      rethrow;
+    }
+  }
+
+  /// Add submitted report to list (local only)
   void addReport(Report report) {
     _reports.insert(0, report);
     notifyListeners();
-    debugPrint('📝 Report added: ${report.id}');
-    // Persist to local DB
-    try {
-      DBService().insertReport(report);
-    } catch (e) {
-      debugPrint('❌ Failed to persist report: $e');
-    }
   }
 
   /// Fetch/refresh reports from local storage
@@ -215,45 +292,9 @@ class ReportProvider extends ChangeNotifier {
 
       // Simulate API call delay
       // Load from local DB first
-      final saved = await DBService().getReports();
-      if (saved.isNotEmpty) {
-        _reports = saved;
-      } else {
-        // Fallback mock data for first run
-        await Future.delayed(const Duration(milliseconds: 800));
-        _reports = [
-          Report(
-            id: 'REPORT_001',
-            description: 'Suspicious vehicle parked on Main Street for over 24 hours',
-            imagePath: 'assets/placeholder.png',
-            timestamp: DateTime.now().subtract(const Duration(days: 2)),
-            latitude: 37.7749,
-            longitude: -122.4194,
-            authenticityScore: 0.92,
-            isAnonymous: false,
-            status: 'verified',
-          ),
-          Report(
-            id: 'REPORT_002',
-            description: 'Graffiti on the community center building',
-            imagePath: 'assets/placeholder.png',
-            timestamp: DateTime.now().subtract(const Duration(hours: 6)),
-            latitude: 37.7850,
-            longitude: -122.4100,
-            authenticityScore: 0.85,
-            isAnonymous: true,
-            status: 'pending',
-          ),
-        ];
-        // Persist mock data
-        for (final r in _reports) {
-          try {
-            DBService().insertReport(r);
-          } catch (e) {
-            debugPrint('❌ Could not persist mock report: $e');
-          }
-        }
-      }
+      // Load from Supabase
+      final saved = await SupabaseService().getReports();
+      _reports = saved;
 
       _isRefreshing = false;
       notifyListeners();

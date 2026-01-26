@@ -18,13 +18,17 @@ class StartChoiceScreen extends StatelessWidget {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text('Welcome to C-Alert',
-                    style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                          fontWeight: FontWeight.bold,
-                        )),
+                Text(
+                  'Welcome to C-Alert',
+                  style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
                 const SizedBox(height: 8),
-                Text('Who are you reporting as?',
-                    style: Theme.of(context).textTheme.bodyMedium),
+                Text(
+                  'Who are you reporting as?',
+                  style: Theme.of(context).textTheme.bodyMedium,
+                ),
                 const SizedBox(height: 32),
 
                 SizedBox(
@@ -33,13 +37,16 @@ class StartChoiceScreen extends StatelessWidget {
                     onPressed: () {
                       // Auto-login citizen (no login page) and go to Home
                       // This removes the citizen login page: citizens are treated as a guest user.
-                      context.read<AuthProvider>().login(asRole: 'citizen');
+                      context.read<AuthProvider>().loginAsGuest();
                       context.go('/home');
                     },
                     style: ElevatedButton.styleFrom(
                       padding: const EdgeInsets.symmetric(vertical: 16),
                     ),
-                    child: const Text('Citizen', style: TextStyle(fontSize: 18)),
+                    child: const Text(
+                      'Citizen',
+                      style: TextStyle(fontSize: 18),
+                    ),
                   ),
                 ),
 
@@ -52,8 +59,13 @@ class StartChoiceScreen extends StatelessWidget {
                       // Authorities -> go to shared login with role
                       context.go('/login', extra: {'role': 'authority'});
                     },
-                    style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 16)),
-                    child: const Text('Authorities', style: TextStyle(fontSize: 18)),
+                    style: OutlinedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(vertical: 16),
+                    ),
+                    child: const Text(
+                      'Authorities',
+                      style: TextStyle(fontSize: 18),
+                    ),
                   ),
                 ),
 

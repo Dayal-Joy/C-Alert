@@ -8,7 +8,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:permission_handler/permission_handler.dart';
 
 /// GalleryPickerScreen - Automatically launches gallery picker
-/// 
+///
 /// Features:
 /// - Auto-launches image picker on screen load
 /// - EXIF orientation normalization
@@ -131,12 +131,9 @@ class _GalleryPickerScreenState extends State<GalleryPickerScreen> {
 
       // Navigate to preview screen
       debugPrint('🚀 Navigating to preview screen...');
-      context.go(
+      context.pushReplacement(
         '/preview',
-        extra: {
-          'imagePath': rotatedImagePath,
-          'rawExifMap': exifMap,
-        },
+        extra: {'imagePath': rotatedImagePath, 'rawExifMap': exifMap},
       );
     } catch (e) {
       debugPrint('❌ Error processing image: $e');
@@ -144,10 +141,7 @@ class _GalleryPickerScreenState extends State<GalleryPickerScreen> {
         setState(() {
           _isProcessing = false;
         });
-        _showErrorDialog(
-          'Processing Error',
-          'Failed to process image: $e',
-        );
+        _showErrorDialog('Processing Error', 'Failed to process image: $e');
       }
     }
   }
@@ -157,7 +151,9 @@ class _GalleryPickerScreenState extends State<GalleryPickerScreen> {
     try {
       final File imageFile = File(imagePath);
       if (!imageFile.existsSync()) {
-        debugPrint('⚠️ Image file not found during EXIF extraction: $imagePath');
+        debugPrint(
+          '⚠️ Image file not found during EXIF extraction: $imagePath',
+        );
         return _createDefaultExifMap();
       }
 
@@ -197,10 +193,7 @@ class _GalleryPickerScreenState extends State<GalleryPickerScreen> {
 
   /// Create default EXIF map when extraction fails
   Map<String, dynamic> _createDefaultExifMap() {
-    return {
-      'timestamp': DateTime.now().toIso8601String(),
-      'source': 'gallery',
-    };
+    return {'timestamp': DateTime.now().toIso8601String(), 'source': 'gallery'};
   }
 
   /// Show dialog when user cancels gallery picker
@@ -214,7 +207,7 @@ class _GalleryPickerScreenState extends State<GalleryPickerScreen> {
           'You cancelled the image selection. Returning to report choice screen.',
         ),
         actions: [
-              ElevatedButton(
+          ElevatedButton(
             onPressed: () {
               Navigator.of(context).pop();
               context.go('/home');

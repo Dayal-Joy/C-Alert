@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 /// HomeScreen - Main dashboard of the C-Alert app
-/// 
+///
 /// Features:
 /// - AppBar with title and police badge icon
 /// - Two main action buttons: Report Incident & My Reports
@@ -37,10 +37,7 @@ class HomeScreen extends StatelessWidget {
                 color: colors.errorContainer,
                 borderRadius: BorderRadius.circular(50),
               ),
-              child: Icon(
-                Icons.security,
-                color: colors.error,
-              ),
+              child: Icon(Icons.security, color: colors.error),
             ),
           ),
         ],
@@ -49,9 +46,15 @@ class HomeScreen extends StatelessWidget {
       body: SafeArea(
         child: SingleChildScrollView(
           child: SizedBox(
-            height: screenSize.height - kToolbarHeight - MediaQuery.of(context).padding.top,
+            height:
+                screenSize.height -
+                kToolbarHeight -
+                MediaQuery.of(context).padding.top,
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 32.0),
+              padding: const EdgeInsets.symmetric(
+                horizontal: 24.0,
+                vertical: 32.0,
+              ),
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -87,7 +90,7 @@ class HomeScreen extends StatelessWidget {
                     subtitle: 'Document and submit a crime report',
                     onPressed: () {
                       debugPrint('🎥 Opening Camera for Report...');
-                      context.go('/camera');
+                      context.push('/camera');
                     },
                     isPrimary: true,
                     colors: colors,
@@ -104,7 +107,7 @@ class HomeScreen extends StatelessWidget {
                     subtitle: 'View your submitted reports',
                     onPressed: () {
                       debugPrint('📋 Navigating to My Reports...');
-                      context.go('/my_reports');
+                      context.push('/my_reports');
                     },
                     isPrimary: false,
                     colors: colors,
@@ -318,9 +321,7 @@ class HomeScreen extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: 4.0),
       child: Text(
         text,
-        style: textTheme.bodySmall?.copyWith(
-          color: colors.onPrimaryContainer,
-        ),
+        style: textTheme.bodySmall?.copyWith(color: colors.onPrimaryContainer),
       ),
     );
   }

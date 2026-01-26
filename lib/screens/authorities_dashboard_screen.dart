@@ -1,6 +1,8 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../providers/report_provider.dart';
+import '../providers/auth_provider.dart';
 import 'package:go_router/go_router.dart';
 
 /// AuthoritiesDashboardScreen - shows all reports submitted by citizens
@@ -8,10 +10,12 @@ class AuthoritiesDashboardScreen extends StatefulWidget {
   const AuthoritiesDashboardScreen({Key? key}) : super(key: key);
 
   @override
-  State<AuthoritiesDashboardScreen> createState() => _AuthoritiesDashboardScreenState();
+  State<AuthoritiesDashboardScreen> createState() =>
+      _AuthoritiesDashboardScreenState();
 }
 
-class _AuthoritiesDashboardScreenState extends State<AuthoritiesDashboardScreen> {
+class _AuthoritiesDashboardScreenState
+    extends State<AuthoritiesDashboardScreen> {
   @override
   void initState() {
     super.initState();
@@ -25,6 +29,15 @@ class _AuthoritiesDashboardScreenState extends State<AuthoritiesDashboardScreen>
       appBar: AppBar(
         title: const Text('Authorities Dashboard'),
         centerTitle: true,
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.logout),
+            onPressed: () {
+              context.read<AuthProvider>().logout();
+              context.go('/start');
+            },
+          ),
+        ],
       ),
       body: Consumer<ReportProvider>(
         builder: (context, provider, child) {
@@ -59,15 +72,27 @@ class _AuthoritiesDashboardScreenState extends State<AuthoritiesDashboardScreen>
                             height: 56,
                             child: ClipRRect(
                               borderRadius: BorderRadius.circular(8),
-                              child: Image.asset(
-                                r.imagePath,
-                                fit: BoxFit.cover,
-                                errorBuilder: (_, __, ___) => const Icon(Icons.image_not_supported),
-                              ),
+                              child: r.imagePath.startsWith('assets/')
+                                  ? Image.asset(
+                                      r.imagePath,
+                                      fit: BoxFit.cover,
+                                      errorBuilder: (_, __, ___) =>
+                                          const Icon(Icons.image_not_supported),
+                                    )
+                                  : Image.file(
+                                      File(r.imagePath),
+                                      fit: BoxFit.cover,
+                                      errorBuilder: (_, __, ___) =>
+                                          const Icon(Icons.image_not_supported),
+                                    ),
                             ),
                           )
                         : const Icon(Icons.image),
-                    title: Text(r.description, maxLines: 2, overflow: TextOverflow.ellipsis),
+                    title: Text(
+                      r.description,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
                     subtitle: Text(
                       '${r.timestamp.toLocal()} · ${r.status.toUpperCase()}',
                       style: const TextStyle(fontSize: 12),
@@ -76,14 +101,20 @@ class _AuthoritiesDashboardScreenState extends State<AuthoritiesDashboardScreen>
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
                         if (r.authenticityScore != null)
-                          Text('${(r.authenticityScore! * 100).toStringAsFixed(0)}%', style: const TextStyle(fontWeight: FontWeight.bold)),
+                          Text(
+                            '${(r.authenticityScore! * 100).toStringAsFixed(0)}%',
+                            style: const TextStyle(fontWeight: FontWeight.bold),
+                          ),
                         const SizedBox(height: 4),
-                        Text(r.isAnonymous ? 'Anonymous' : 'Named', style: const TextStyle(fontSize: 11)),
+                        Text(
+                          r.isAnonymous ? 'Anonymous' : 'Named',
+                          style: const TextStyle(fontSize: 11),
+                        ),
                       ],
                     ),
                     onTap: () {
                       // Navigate to report details with the Report object
-                      context.go('/report_details', extra: r);
+                      context.push('/report_details', extra: r);
                     },
                   ),
                 );

@@ -6,10 +6,12 @@ import 'package:image/image.dart' as img;
 import 'package:permission_handler/permission_handler.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:file_picker/file_picker.dart';
+import 'package:geolocator/geolocator.dart';
 import 'dart:io';
+import '../services/exif_service.dart';
 
 /// CameraScreen - Capture incident photos with full camera control
-/// 
+///
 /// Features:
 /// - Full-screen camera preview
 /// - Camera permission handling
@@ -77,7 +79,7 @@ class _CameraScreenState extends State<CameraScreen> {
           _showErrorDialog(
             'Permission Permanently Denied',
             'Camera permission has been permanently denied. '
-            'Please enable it in app settings.',
+                'Please enable it in app settings.',
             isPermissionDenied: true,
           );
         }
@@ -150,10 +152,7 @@ class _CameraScreenState extends State<CameraScreen> {
           _initializationError = 'Camera controller failed: $e';
           _isInitializing = false;
         });
-        _showErrorDialog(
-          'Camera Error',
-          'Failed to initialize camera: $e',
-        );
+        _showErrorDialog('Camera Error', 'Failed to initialize camera: $e');
       }
     }
   }
@@ -192,6 +191,20 @@ class _CameraScreenState extends State<CameraScreen> {
 
       debugPrint('📸 Capturing photo...');
 
+      // 1. Capture Device Location immediately (as "Image Location")
+      // This ensures we have location even if the camera hardware doesn't write EXIF
+      double? currentLat;
+      double? currentLng;
+      try {
+        final position = await Geolocator.getCurrentPosition(
+          timeLimit: const Duration(seconds: 3),
+        );
+        currentLat = position.latitude;
+        currentLng = position.longitude;
+      } catch (e) {
+        debugPrint('⚠️ Could not fetch location at capture time: $e');
+      }
+
       // Take picture
       final XFile pickedFile = await _cameraController!.takePicture();
       debugPrint('✅ Photo captured: ${pickedFile.path}');
@@ -203,18 +216,19 @@ class _CameraScreenState extends State<CameraScreen> {
       final rotatedImagePath = rotatedImageFile.path;
       debugPrint('✅ EXIF rotation normalized: $rotatedImagePath');
 
-      // Extract EXIF data
-      final exifMap = await _extractExifData(rotatedImagePath);
+      // Extract EXIF data (and inject manual location)
+      final exifMap = await _extractExifData(
+        rotatedImagePath,
+        manualLat: currentLat,
+        manualLng: currentLng,
+      );
 
       if (!mounted) return;
 
       // Navigate to preview screen
-      context.go(
+      context.push(
         '/preview',
-        extra: {
-          'imagePath': rotatedImagePath,
-          'rawExifMap': exifMap,
-        },
+        extra: {'imagePath': rotatedImagePath, 'rawExifMap': exifMap},
       );
     } catch (e) {
       debugPrint('❌ Error capturing photo: $e');
@@ -236,7 +250,10 @@ class _CameraScreenState extends State<CameraScreen> {
       // Request photos/gallery permission where needed
       final permission = await Permission.photos.request();
       if (permission.isDenied) {
-        _showErrorDialog('Permission Denied', 'Gallery permission is required to pick images.');
+        _showErrorDialog(
+          'Permission Denied',
+          'Gallery permission is required to pick images.',
+        );
         return;
       }
 
@@ -245,7 +262,10 @@ class _CameraScreenState extends State<CameraScreen> {
 
       // Try ImagePicker first (mobile). On desktop this may throw UnsupportedOperation.
       try {
-        picked = await picker.pickImage(source: ImageSource.gallery, imageQuality: 85);
+        picked = await picker.pickImage(
+          source: ImageSource.gallery,
+          imageQuality: 85,
+        );
       } catch (e) {
         // Fallback to FilePicker for desktop / unsupported platforms
         if (e is UnsupportedError || e.toString().contains('Unsupported')) {
@@ -268,12 +288,9 @@ class _CameraScreenState extends State<CameraScreen> {
           if (!mounted) return;
 
           // Navigate to preview with same extras as camera capture
-          context.go(
+          context.push(
             '/preview',
-            extra: {
-              'imagePath': rotatedPath,
-              'rawExifMap': exifMap,
-            },
+            extra: {'imagePath': rotatedPath, 'rawExifMap': exifMap},
           );
           return;
         }
@@ -295,21 +312,24 @@ class _CameraScreenState extends State<CameraScreen> {
       if (!mounted) return;
 
       // Navigate to preview with same extras as camera capture
-      context.go(
+      context.push(
         '/preview',
-        extra: {
-          'imagePath': rotatedPath,
-          'rawExifMap': exifMap,
-        },
+        extra: {'imagePath': rotatedPath, 'rawExifMap': exifMap},
       );
     } catch (e) {
       debugPrint('❌ Error picking from gallery: $e');
-      if (mounted) _showErrorDialog('Gallery Error', 'Failed to pick image: $e');
+      if (mounted)
+        _showErrorDialog('Gallery Error', 'Failed to pick image: $e');
     }
   }
 
   /// Extract EXIF data from image file
-  Future<Map<String, dynamic>> _extractExifData(String imagePath) async {
+  /// [manualLat] and [manualLng] are optional overrides (e.g. from live capture)
+  Future<Map<String, dynamic>> _extractExifData(
+    String imagePath, {
+    double? manualLat,
+    double? manualLng,
+  }) async {
     try {
       final File imageFile = File(imagePath);
       if (!imageFile.existsSync()) {
@@ -317,30 +337,38 @@ class _CameraScreenState extends State<CameraScreen> {
         return {
           'timestamp': DateTime.now().toIso8601String(),
           'source': 'camera',
+          if (manualLat != null) 'latitude': manualLat,
+          if (manualLng != null) 'longitude': manualLng,
         };
       }
 
-      final bytes = await imageFile.readAsBytes();
-      final image = img.decodeImage(bytes);
+      // Use ExifService to read actual metadata including GPS
+      final exifMap = await ExifService.readExif(imagePath);
 
-      if (image == null) {
-        debugPrint('⚠️ Could not decode image');
-        return {
-          'timestamp': DateTime.now().toIso8601String(),
-          'source': 'camera',
-        };
+      // Inject manual location if EXIF location is missing
+      if (manualLat != null && manualLng != null) {
+        exifMap.putIfAbsent('latitude', () => manualLat);
+        exifMap.putIfAbsent('longitude', () => manualLng);
       }
 
-      // Extract basic EXIF info
-      final exifMap = {
-        'timestamp': DateTime.now().toIso8601String(),
-        'source': 'camera',
-        'width': image.width,
-        'height': image.height,
-        'hasAlpha': image.hasAlpha,
-      };
+      // Ensure timestamp and source are present
+      exifMap.putIfAbsent('timestamp', () => DateTime.now().toIso8601String());
+      exifMap.putIfAbsent(
+        'source',
+        () => manualLat != null ? 'camera (live)' : 'gallery',
+      );
 
-      debugPrint('📊 EXIF extracted: $exifMap');
+      // Add simple dimensions
+      try {
+        final bytes = await imageFile.readAsBytes();
+        final image = img.decodeImage(bytes);
+        if (image != null) {
+          exifMap['width'] = image.width;
+          exifMap['height'] = image.height;
+        }
+      } catch (_) {}
+
+      debugPrint('📊 EXIF final map: $exifMap');
       return exifMap;
     } catch (e) {
       debugPrint('⚠️ Error extracting EXIF: $e');
@@ -348,6 +376,8 @@ class _CameraScreenState extends State<CameraScreen> {
         'timestamp': DateTime.now().toIso8601String(),
         'source': 'camera',
         'error': e.toString(),
+        if (manualLat != null) 'latitude': manualLat,
+        if (manualLng != null) 'longitude': manualLng,
       };
     }
   }
@@ -373,11 +403,11 @@ class _CameraScreenState extends State<CameraScreen> {
               },
               child: const Text('Settings'),
             ),
-                if (!isPermissionDenied)
+          if (!isPermissionDenied)
             TextButton(
               onPressed: () {
                 Navigator.of(context).pop();
-                context.go('/home');
+                context.pop();
               },
               child: const Text('Back'),
             ),
@@ -441,7 +471,10 @@ class _CameraScreenState extends State<CameraScreen> {
               left: 0,
               right: 0,
               child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 12,
+                ),
                 color: Colors.black.withOpacity(0.3),
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -449,23 +482,25 @@ class _CameraScreenState extends State<CameraScreen> {
                     // Back button
                     IconButton(
                       icon: const Icon(Icons.arrow_back, color: Colors.white),
-                      onPressed: () => context.go('/home'),
+                      onPressed: () => context.pop(),
                     ),
 
                     // Title
                     Text(
                       'Capture Photo',
                       style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                            color: Colors.white,
-                            fontWeight: FontWeight.bold,
-                          ),
+                        color: Colors.white,
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
 
                     // Switch camera button
                     if (_cameras.length > 1)
                       IconButton(
-                        icon: const Icon(Icons.flip_camera_android,
-                            color: Colors.white),
+                        icon: const Icon(
+                          Icons.flip_camera_android,
+                          color: Colors.white,
+                        ),
                         onPressed: _isCapturing ? null : _switchCamera,
                       )
                     else
@@ -489,10 +524,7 @@ class _CameraScreenState extends State<CameraScreen> {
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
                       color: Colors.white,
-                      border: Border.all(
-                        color: Colors.grey.shade700,
-                        width: 4,
-                      ),
+                      border: Border.all(color: Colors.grey.shade700, width: 4),
                       boxShadow: [
                         BoxShadow(
                           color: Colors.black.withOpacity(0.3),
@@ -571,10 +603,7 @@ class _CameraScreenState extends State<CameraScreen> {
             ),
 
             // Capturing indicator overlay
-            if (_isCapturing)
-              Container(
-                color: Colors.black.withOpacity(0.3),
-              ),
+            if (_isCapturing) Container(color: Colors.black.withOpacity(0.3)),
           ],
         ),
       ),

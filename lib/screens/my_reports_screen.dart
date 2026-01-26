@@ -6,7 +6,7 @@ import 'package:go_router/go_router.dart';
 import '../providers/report_provider.dart';
 
 /// MyReportsScreen - Displays user's submitted reports
-/// 
+///
 /// Features:
 /// - List of submitted reports with thumbnails
 /// - Description preview and timestamps
@@ -63,7 +63,7 @@ class _MyReportsScreenState extends State<MyReportsScreen> {
   /// Navigate to report details
   void _navigateToDetails(Report report) {
     debugPrint('👁️ Viewing report: ${report.id}');
-    context.go('/report_details', extra: report);
+    context.push('/report_details', extra: report);
   }
 
   @override
@@ -77,8 +77,7 @@ class _MyReportsScreenState extends State<MyReportsScreen> {
       body: Consumer<ReportProvider>(
         builder: (context, reportProvider, _) {
           // Empty state
-          if (reportProvider.reports.isEmpty &&
-              !reportProvider.isRefreshing) {
+          if (reportProvider.reports.isEmpty && !reportProvider.isRefreshing) {
             return RefreshIndicator(
               onRefresh: _onRefresh,
               child: SingleChildScrollView(
@@ -135,9 +134,9 @@ class _MyReportsScreenState extends State<MyReportsScreen> {
           // Empty state text
           Text(
             'No Reports Submitted Yet',
-            style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                  fontWeight: FontWeight.bold,
-                ),
+            style: Theme.of(
+              context,
+            ).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold),
             textAlign: TextAlign.center,
           ),
           const SizedBox(height: 12),
@@ -146,7 +145,7 @@ class _MyReportsScreenState extends State<MyReportsScreen> {
             child: Text(
               'Your crime reports will appear here once you submit them.',
               style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
               ),
               textAlign: TextAlign.center,
             ),
@@ -154,7 +153,7 @@ class _MyReportsScreenState extends State<MyReportsScreen> {
           const SizedBox(height: 32),
           // CTA button - open camera directly
           FilledButton.icon(
-            onPressed: () => context.go('/camera'),
+            onPressed: () => context.push('/camera'),
             icon: const Icon(Icons.add),
             label: const Text('Submit Your First Report'),
           ),
@@ -187,8 +186,8 @@ class _MyReportsScreenState extends State<MyReportsScreen> {
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                            fontWeight: FontWeight.w500,
-                          ),
+                        fontWeight: FontWeight.w500,
+                      ),
                     ),
                     const SizedBox(height: 8),
                     // Timestamp and status
@@ -203,12 +202,12 @@ class _MyReportsScreenState extends State<MyReportsScreen> {
                         const SizedBox(width: 4),
                         Text(
                           _formatTimestamp(report.timestamp),
-                          style:
-                              Theme.of(context).textTheme.labelSmall?.copyWith(
-                                    color: Theme.of(context)
-                                        .colorScheme
-                                        .onSurfaceVariant,
-                                  ),
+                          style: Theme.of(context).textTheme.labelSmall
+                              ?.copyWith(
+                                color: Theme.of(
+                                  context,
+                                ).colorScheme.onSurfaceVariant,
+                              ),
                         ),
                         const SizedBox(width: 16),
                         // Status badge
@@ -271,7 +270,8 @@ class _MyReportsScreenState extends State<MyReportsScreen> {
   /// Build status badge
   Widget _buildStatusBadge(BuildContext context, Report report) {
     final statusColor = _getStatusColor(report.status);
-    final statusLabel = report.status[0].toUpperCase() +
+    final statusLabel =
+        report.status[0].toUpperCase() +
         report.status.substring(1); // Capitalize first letter
 
     return Container(
@@ -283,9 +283,9 @@ class _MyReportsScreenState extends State<MyReportsScreen> {
       child: Text(
         statusLabel,
         style: Theme.of(context).textTheme.labelSmall?.copyWith(
-              color: statusColor,
-              fontWeight: FontWeight.bold,
-            ),
+          color: statusColor,
+          fontWeight: FontWeight.bold,
+        ),
       ),
     );
   }
@@ -311,22 +311,18 @@ class _MyReportsScreenState extends State<MyReportsScreen> {
     final scoreColor = score >= 0.8
         ? Colors.green
         : score >= 0.6
-            ? Colors.amber
-            : Colors.red;
+        ? Colors.amber
+        : Colors.red;
 
     return Row(
       children: [
-        Icon(
-          Icons.verified_outlined,
-          size: 14,
-          color: scoreColor,
-        ),
+        Icon(Icons.verified_outlined, size: 14, color: scoreColor),
         const SizedBox(width: 4),
         Text(
           'Authenticity: $percentage%',
-          style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                color: scoreColor,
-              ),
+          style: Theme.of(
+            context,
+          ).textTheme.labelSmall?.copyWith(color: scoreColor),
         ),
       ],
     );
