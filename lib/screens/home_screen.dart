@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import '../widgets/heatmap_widget.dart';
 
 /// HomeScreen - Main dashboard of the C-Alert app
 ///
@@ -44,104 +45,125 @@ class HomeScreen extends StatelessWidget {
       ),
 
       body: SafeArea(
-        child: SingleChildScrollView(
-          child: SizedBox(
-            height:
-                screenSize.height -
-                kToolbarHeight -
-                MediaQuery.of(context).padding.top,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: 24.0,
-                vertical: 32.0,
-              ),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  // Welcome Header
-                  Text(
-                    'Welcome Back!',
-                    style: textTheme.headlineSmall?.copyWith(
-                      fontWeight: FontWeight.bold,
-                      color: colors.onBackground,
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            return SingleChildScrollView(
+              child: ConstrainedBox(
+                constraints: BoxConstraints(minHeight: constraints.maxHeight),
+                child: IntrinsicHeight(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 24.0,
+                      vertical: 32.0,
                     ),
-                    textAlign: TextAlign.center,
-                  ),
-
-                  const SizedBox(height: 12),
-
-                  // Subtitle
-                  Text(
-                    'Help keep your community safe',
-                    style: textTheme.bodyLarge?.copyWith(
-                      color: colors.onSurfaceVariant,
-                    ),
-                    textAlign: TextAlign.center,
-                  ),
-
-                  const SizedBox(height: 64),
-
-                  // Report an Incident Button
-                  _buildMainActionButton(
-                    context: context,
-                    icon: Icons.camera_alt,
-                    label: 'Report an Incident',
-                    subtitle: 'Document and submit a crime report',
-                    onPressed: () {
-                      debugPrint('🎥 Opening Camera for Report...');
-                      context.push('/camera');
-                    },
-                    isPrimary: true,
-                    colors: colors,
-                    textTheme: textTheme,
-                  ),
-
-                  const SizedBox(height: 20),
-
-                  // My Reports Button
-                  _buildMainActionButton(
-                    context: context,
-                    icon: Icons.list_alt,
-                    label: 'My Reports',
-                    subtitle: 'View your submitted reports',
-                    onPressed: () {
-                      debugPrint('📋 Navigating to My Reports...');
-                      context.push('/my_reports');
-                    },
-                    isPrimary: false,
-                    colors: colors,
-                    textTheme: textTheme,
-                  ),
-
-                  const SizedBox(height: 40),
-
-                  // Additional Info (Placeholder for future user integration)
-                  Container(
-                    padding: const EdgeInsets.all(16),
-                    decoration: BoxDecoration(
-                      color: colors.surfaceVariant,
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Row(
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        Icon(Icons.info_outline, color: colors.primary),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Text(
-                            'Your reports help authorities prevent crimes',
-                            style: textTheme.bodySmall?.copyWith(
-                              color: colors.onSurfaceVariant,
-                            ),
+                        // Welcome Header
+                        Text(
+                          'Welcome Back!',
+                          style: textTheme.headlineSmall?.copyWith(
+                            fontWeight: FontWeight.bold,
+                            color: colors.onBackground,
+                          ),
+                          textAlign: TextAlign.center,
+                        ),
+
+                        const SizedBox(height: 12),
+
+                        // Subtitle
+                        Text(
+                          'Help keep your community safe',
+                          style: textTheme.bodyLarge?.copyWith(
+                            color: colors.onSurfaceVariant,
+                          ),
+                          textAlign: TextAlign.center,
+                        ),
+
+                        const SizedBox(height: 64),
+
+                        // Report an Incident Button
+                        _buildMainActionButton(
+                          context: context,
+                          icon: Icons.camera_alt,
+                          label: 'Report an Incident',
+                          subtitle: 'Document and submit a crime report',
+                          onPressed: () {
+                            debugPrint('🎥 Opening Camera for Report...');
+                            context.push('/camera');
+                          },
+                          isPrimary: true,
+                          colors: colors,
+                          textTheme: textTheme,
+                        ),
+
+                        const SizedBox(height: 20),
+
+                        // My Reports Button
+                        _buildMainActionButton(
+                          context: context,
+                          icon: Icons.list_alt,
+                          label: 'My Reports',
+                          subtitle: 'View your submitted reports',
+                          onPressed: () {
+                            debugPrint('📋 Navigating to My Reports...');
+                            context.push('/my_reports');
+                          },
+                          isPrimary: false,
+                          colors: colors,
+                          textTheme: textTheme,
+                        ),
+
+                        const SizedBox(height: 32),
+
+                        // Section Title
+                        Text(
+                          'Live Activity Map',
+                          style: textTheme.titleMedium?.copyWith(
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+
+                        // Embedded Heatmap Widget
+                        const HeatmapWidget(height: 300),
+
+                        const SizedBox(height: 24),
+
+                        const Spacer(), // Use spacer to push bottom content if there is space
+
+                        const SizedBox(height: 40),
+
+                        // Additional Info (Placeholder for future user integration)
+                        Container(
+                          padding: const EdgeInsets.all(16),
+                          decoration: BoxDecoration(
+                            color: colors.surfaceVariant,
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Row(
+                            children: [
+                              Icon(Icons.info_outline, color: colors.primary),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Text(
+                                  'Your reports help authorities prevent crimes',
+                                  style: textTheme.bodySmall?.copyWith(
+                                    color: colors.onSurfaceVariant,
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                       ],
                     ),
                   ),
-                ],
+                ),
               ),
-            ),
-          ),
+            );
+          },
         ),
       ),
 

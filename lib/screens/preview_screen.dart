@@ -33,12 +33,16 @@ class PreviewScreen extends StatefulWidget {
 
 class _PreviewScreenState extends State<PreviewScreen> {
   late TextEditingController _descriptionController;
+  late TextEditingController _nameController;
+  late TextEditingController _contactController;
   bool _isDetailsExpanded = false;
 
   @override
   void initState() {
     super.initState();
     _descriptionController = TextEditingController();
+    _nameController = TextEditingController();
+    _contactController = TextEditingController();
 
     // Initialize provider with image data
     Future.microtask(() {
@@ -51,6 +55,8 @@ class _PreviewScreenState extends State<PreviewScreen> {
   @override
   void dispose() {
     _descriptionController.dispose();
+    _nameController.dispose();
+    _contactController.dispose();
     super.dispose();
   }
 
@@ -86,7 +92,17 @@ class _PreviewScreenState extends State<PreviewScreen> {
         latitude: reportProvider.currentPosition!.latitude,
         longitude: reportProvider.currentPosition!.longitude,
         isAnonymous: reportProvider.shareAnonymously,
+        reporterName: reportProvider.shareAnonymously
+            ? null
+            : _nameController.text,
+        reporterContact: reportProvider.shareAnonymously
+            ? null
+            : _contactController.text,
         status: 'pending',
+        // Pass AI results
+        aiLabel: reportProvider.aiLabel,
+        aiConfidence: reportProvider.aiConfidence,
+        authenticityScore: reportProvider.calculateTrustScore(),
       );
 
       // Submit via provider
@@ -609,6 +625,93 @@ class _PreviewScreenState extends State<PreviewScreen> {
                 onChanged: (_) => reportProvider.toggleShareAnonymously(),
               ),
             ],
+          ),
+
+          // Animated Identity Fields
+          AnimatedSize(
+            duration: const Duration(milliseconds: 400),
+            curve: Curves.easeOutBack,
+            alignment: Alignment.topCenter,
+            child: !reportProvider.shareAnonymously
+                ? Column(
+                    children: [
+                      const Divider(height: 24),
+                      // Identity Header
+                      Row(
+                        children: [
+                          Icon(
+                            Icons.badge_outlined,
+                            size: 18,
+                            color: colors.primary,
+                          ),
+                          const SizedBox(width: 8),
+                          Text(
+                            'Reporter Details',
+                            style: textTheme.labelLarge?.copyWith(
+                              color: colors.primary,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+
+                      // Name Field
+                      TextField(
+                        controller: _nameController,
+                        textCapitalization: TextCapitalization.words,
+                        decoration: InputDecoration(
+                          labelText: 'Full Name',
+                          hintText: 'Enter your full name',
+                          isDense: true,
+                          prefixIcon: const Icon(Icons.person_outline),
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12),
+                            borderSide: BorderSide(
+                              color: colors.outline.withOpacity(0.5),
+                            ),
+                          ),
+                          enabledBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12),
+                            borderSide: BorderSide(
+                              color: colors.outline.withOpacity(0.3),
+                            ),
+                          ),
+                          filled: true,
+                          fillColor: colors.surface,
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+
+                      // Contact Field
+                      TextField(
+                        controller: _contactController,
+                        keyboardType: TextInputType.phone,
+                        decoration: InputDecoration(
+                          labelText: 'Contact Number',
+                          hintText: 'Enter your phone number',
+                          isDense: true,
+                          prefixIcon: const Icon(Icons.phone_outlined),
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12),
+                            borderSide: BorderSide(
+                              color: colors.outline.withOpacity(0.5),
+                            ),
+                          ),
+                          enabledBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12),
+                            borderSide: BorderSide(
+                              color: colors.outline.withOpacity(0.3),
+                            ),
+                          ),
+                          filled: true,
+                          fillColor: colors.surface,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                    ],
+                  )
+                : const SizedBox.shrink(),
           ),
           const Divider(),
           // Device info toggle

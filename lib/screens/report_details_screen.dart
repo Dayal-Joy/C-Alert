@@ -8,10 +8,7 @@ import '../providers/report_provider.dart';
 class ReportDetailsScreen extends StatelessWidget {
   final Report report;
 
-  const ReportDetailsScreen({
-    required this.report,
-    super.key,
-  });
+  const ReportDetailsScreen({required this.report, super.key});
 
   Color _getStatusColor(String status) {
     switch (status) {
@@ -42,14 +39,10 @@ class ReportDetailsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final statusColor = _getStatusColor(report.status);
-    final statusLabel = report.status[0].toUpperCase() + report.status.substring(1);
+    final statusLabel =
+        report.status[0].toUpperCase() + report.status.substring(1);
     final score = report.authenticityScore ?? 0.0;
     final percentage = (score * 100).toStringAsFixed(0);
-    final scoreColor = score >= 0.8
-        ? Colors.green
-        : score >= 0.6
-            ? Colors.amber
-            : Colors.red;
 
     return Scaffold(
       appBar: AppBar(
@@ -73,16 +66,12 @@ class ReportDetailsScreen extends StatelessWidget {
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(12),
                 child: report.imagePath.startsWith('assets/')
-                    ? Image.asset(
-                        report.imagePath,
-                        fit: BoxFit.cover,
-                      )
+                    ? Image.asset(report.imagePath, fit: BoxFit.cover)
                     : Center(
                         child: Icon(
                           Icons.image_not_supported,
                           size: 48,
-                          color:
-                              Theme.of(context).colorScheme.onSurfaceVariant,
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
                         ),
                       ),
               ),
@@ -93,16 +82,16 @@ class ReportDetailsScreen extends StatelessWidget {
             Text(
               'Report ID',
               style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
-                  ),
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
             ),
             const SizedBox(height: 4),
             SelectableText(
               report.id,
               style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    fontFamily: 'monospace',
-                    fontWeight: FontWeight.bold,
-                  ),
+                fontFamily: 'monospace',
+                fontWeight: FontWeight.bold,
+              ),
             ),
             const SizedBox(height: 24),
 
@@ -110,8 +99,10 @@ class ReportDetailsScreen extends StatelessWidget {
             Row(
               children: [
                 Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 6,
+                  ),
                   decoration: BoxDecoration(
                     color: statusColor.withOpacity(0.2),
                     borderRadius: BorderRadius.circular(20),
@@ -127,9 +118,9 @@ class ReportDetailsScreen extends StatelessWidget {
                       Text(
                         statusLabel,
                         style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                              color: statusColor,
-                              fontWeight: FontWeight.bold,
-                            ),
+                          color: statusColor,
+                          fontWeight: FontWeight.bold,
+                        ),
                       ),
                     ],
                   ),
@@ -147,17 +138,11 @@ class ReportDetailsScreen extends StatelessWidget {
                     ),
                     child: Row(
                       children: [
-                        Icon(
-                          Icons.privacy_tip,
-                          size: 14,
-                          color: Colors.blue,
-                        ),
+                        Icon(Icons.privacy_tip, size: 14, color: Colors.blue),
                         const SizedBox(width: 4),
                         Text(
                           'Anonymous',
-                          style: Theme.of(context)
-                              .textTheme
-                              .labelSmall
+                          style: Theme.of(context).textTheme.labelSmall
                               ?.copyWith(
                                 color: Colors.blue,
                                 fontWeight: FontWeight.bold,
@@ -173,9 +158,9 @@ class ReportDetailsScreen extends StatelessWidget {
             // Description
             Text(
               'Description',
-              style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                    fontWeight: FontWeight.bold,
-                  ),
+              style: Theme.of(
+                context,
+              ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 12),
             Container(
@@ -195,9 +180,9 @@ class ReportDetailsScreen extends StatelessWidget {
             // Metadata
             Text(
               'Metadata',
-              style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                    fontWeight: FontWeight.bold,
-                  ),
+              style: Theme.of(
+                context,
+              ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 12),
             Row(
@@ -206,15 +191,14 @@ class ReportDetailsScreen extends StatelessWidget {
                 Text(
                   'Submitted',
                   style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: Theme.of(context).colorScheme.onSurfaceVariant,
-                      ),
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
                 ),
                 Text(
-                  DateFormat('MMM dd, yyyy – hh:mm a')
-                      .format(report.timestamp),
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        fontWeight: FontWeight.w500,
-                      ),
+                  DateFormat('MMM dd, yyyy – hh:mm a').format(report.timestamp),
+                  style: Theme.of(
+                    context,
+                  ).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w500),
                 ),
               ],
             ),
@@ -225,14 +209,14 @@ class ReportDetailsScreen extends StatelessWidget {
                 Text(
                   'Report Type',
                   style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: Theme.of(context).colorScheme.onSurfaceVariant,
-                      ),
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
                 ),
                 Text(
                   'Crime Incident',
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        fontWeight: FontWeight.w500,
-                      ),
+                  style: Theme.of(
+                    context,
+                  ).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w500),
                 ),
               ],
             ),
@@ -241,9 +225,9 @@ class ReportDetailsScreen extends StatelessWidget {
             // Location
             Text(
               'Location',
-              style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                    fontWeight: FontWeight.bold,
-                  ),
+              style: Theme.of(
+                context,
+              ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 12),
             Container(
@@ -261,54 +245,48 @@ class ReportDetailsScreen extends StatelessWidget {
                 children: [
                   Row(
                     children: [
-                      Icon(
-                        Icons.location_on,
-                        size: 16,
-                        color: Colors.red,
-                      ),
+                      Icon(Icons.location_on, size: 16, color: Colors.red),
                       const SizedBox(width: 8),
                       Text(
                         'GPS Coordinates',
-                        style: Theme.of(context)
-                            .textTheme
-                            .labelSmall
-                            ?.copyWith(
-                              color: Theme.of(context)
-                                  .colorScheme
-                                  .onSurfaceVariant,
-                            ),
+                        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        ),
                       ),
                     ],
                   ),
                   const SizedBox(height: 8),
                   Text(
                     '${report.latitude.toStringAsFixed(6)}, ${report.longitude.toStringAsFixed(6)}',
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          fontFamily: 'monospace',
-                        ),
+                    style: Theme.of(
+                      context,
+                    ).textTheme.bodySmall?.copyWith(fontFamily: 'monospace'),
                   ),
                 ],
               ),
             ),
             const SizedBox(height: 24),
 
-            // Authenticity score (if available)
-            if (report.authenticityScore != null) ...[
+            // AI Analysis (if available)
+            if (report.aiLabel != null || report.authenticityScore != null) ...[
               Text(
-                'Authenticity Score',
-                style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                      fontWeight: FontWeight.bold,
-                    ),
+                'AI Analysis',
+                style: Theme.of(
+                  context,
+                ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
               ),
               const SizedBox(height: 12),
               Container(
                 width: double.infinity,
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: scoreColor.withOpacity(0.1),
+                  color: (report.aiLabel == 'Real' ? Colors.green : Colors.red)
+                      .withOpacity(0.1),
                   borderRadius: BorderRadius.circular(8),
                   border: Border.all(
-                    color: scoreColor.withOpacity(0.3),
+                    color:
+                        (report.aiLabel == 'Real' ? Colors.green : Colors.red)
+                            .withOpacity(0.3),
                   ),
                 ),
                 child: Column(
@@ -317,34 +295,62 @@ class ReportDetailsScreen extends StatelessWidget {
                     Row(
                       children: [
                         Icon(
-                          Icons.verified,
+                          report.aiLabel == 'Real'
+                              ? Icons.check_circle
+                              : Icons.warning_amber_rounded,
                           size: 20,
-                          color: scoreColor,
+                          color: report.aiLabel == 'Real'
+                              ? Colors.green
+                              : Colors.red,
                         ),
                         const SizedBox(width: 8),
                         Text(
-                          '$percentage% Authentic',
-                          style: Theme.of(context)
-                              .textTheme
-                              .titleSmall
+                          report.aiLabel != null
+                              ? (report.aiLabel == 'Real'
+                                    ? 'Real'
+                                    : 'Modified (AI/Morphed)')
+                              : '${percentage}% Authentic',
+                          style: Theme.of(context).textTheme.titleSmall
                               ?.copyWith(
-                                color: scoreColor,
+                                color: report.aiLabel == 'Real'
+                                    ? Colors.green
+                                    : Colors.red,
                                 fontWeight: FontWeight.bold,
                               ),
                         ),
                       ],
                     ),
                     const SizedBox(height: 8),
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(4),
-                      child: LinearProgressIndicator(
-                        value: score,
-                        minHeight: 8,
-                        backgroundColor: scoreColor.withOpacity(0.2),
-                        valueColor:
-                            AlwaysStoppedAnimation<Color>(scoreColor),
+                    if (report.authenticityScore != null) ...[
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text(
+                            'Confidence',
+                            style: Theme.of(context).textTheme.bodySmall,
+                          ),
+                          Text(
+                            percentage + '%',
+                            style: Theme.of(context).textTheme.bodySmall
+                                ?.copyWith(fontWeight: FontWeight.bold),
+                          ),
+                        ],
                       ),
-                    ),
+                      const SizedBox(height: 4),
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(4),
+                        child: LinearProgressIndicator(
+                          value: score,
+                          minHeight: 6,
+                          backgroundColor: Colors.grey.withOpacity(0.2),
+                          valueColor: AlwaysStoppedAnimation<Color>(
+                            report.aiLabel == 'Real'
+                                ? Colors.green
+                                : Colors.red,
+                          ),
+                        ),
+                      ),
+                    ],
                   ],
                 ),
               ),
@@ -354,9 +360,7 @@ class ReportDetailsScreen extends StatelessWidget {
             // Action buttons
             FilledButton(
               onPressed: () {
-                debugPrint(
-                  '✉️ Contacting law enforcement for ${report.id}',
-                );
+                debugPrint('✉️ Contacting law enforcement for ${report.id}');
                 ScaffoldMessenger.of(context).showSnackBar(
                   const SnackBar(
                     content: Text('Law enforcement has been notified'),

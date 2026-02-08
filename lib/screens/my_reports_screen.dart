@@ -306,6 +306,27 @@ class _MyReportsScreenState extends State<MyReportsScreen> {
 
   /// Build authenticity score widget
   Widget _buildAuthenticityScore(BuildContext context, Report report) {
+    if (report.aiLabel != null) {
+      final isReal = report.aiLabel == 'Real';
+      return Row(
+        children: [
+          Icon(
+            isReal ? Icons.check_circle : Icons.warning_amber_rounded,
+            size: 14,
+            color: isReal ? Colors.green : Colors.red,
+          ),
+          const SizedBox(width: 4),
+          Text(
+            isReal ? 'Real' : 'Modified (AI/Morphed)',
+            style: Theme.of(context).textTheme.labelSmall?.copyWith(
+              color: isReal ? Colors.green : Colors.red,
+            ),
+          ),
+        ],
+      );
+    }
+
+    // Fallback for reports with only score but no label (legacy)
     final score = report.authenticityScore ?? 0.0;
     final percentage = (score * 100).toStringAsFixed(0);
     final scoreColor = score >= 0.8

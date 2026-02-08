@@ -47,10 +47,12 @@ dependencies:
   intl: ^0.19.0
   exif: ^3.3.0
   mime: ^1.0.4
-  google_maps_flutter: ^2.5.0
+  google_maps_flutter: ^2.14.0
   file_picker: ^8.0.0
   supabase_flutter: ^2.12.0
   flutter_dotenv: ^6.0.0
+  flutter_map_heatmap: ^0.0.8
+  tflite_flutter: ^0.12.1
 
 dev_dependencies:
   flutter_test:
@@ -77,6 +79,8 @@ flutter:
   # To add assets to your application, add an assets section, like this:
   assets:
     - .env
+    - assets/model_fp32.tflite
+    - assets/hyperreal_fp32.tflite
   #   - images/a_dot_burr.jpeg
   #   - images/a_dot_ham.jpeg
 

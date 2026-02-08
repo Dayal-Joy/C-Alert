@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../providers/report_provider.dart';
 
@@ -9,19 +10,65 @@ class SupabaseService {
   final _supabase = Supabase.instance.client;
 
   Future<void> insertReport(Report report) async {
-    // Convert Report to Map. We might need to adjust specific fields
-    // if the Supabase schema expects different types (e.g., bool instead of int for isAnonymous).
     final data = report.toMap();
+    await _supabase.from('reports').insert(data);
+  }
 
-    // Supabase expects proper booleans and ISO strings usually, but let's see.
-    // Adapting for typical Supabase schema:
-    final supabaseData = {
-      ...data,
-      'timestamp': report.timestamp.toIso8601String(),
-      'isAnonymous': report.isAnonymous, // boolean
-    };
+  Future<String> getNextCaseNumber() async {
+    try {
+      final response = await _supabase
+          .from('reports')
+          .select('case_number')
+          .order('created_at', ascending: false)
+          .limit(1)
+          .maybeSingle();
 
-    await _supabase.from('reports').insert(supabaseData);
+      if (response == null || response['case_number'] == null) {
+        return 'CASE-0001';
+      }
+
+      final String lastCase = response['case_number'] as String;
+      // Handle different formats: 'CASE 123', 'CASE-123', etc.
+      // Extract the last sequence of digits
+      final RegExp regExp = RegExp(r'(\d+)$');
+      final match = regExp.firstMatch(lastCase);
+
+      if (match != null) {
+        final int lastNumber = int.parse(match.group(1)!);
+        final int nextNumber = lastNumber + 1;
+        // Pad with zeros to 4 digits for consistency
+        return 'CASE-${nextNumber.toString().padLeft(4, '0')}';
+      }
+
+      // Fallback if no number found
+      return 'CASE-0001';
+    } catch (e) {
+      // Fallback on error
+      return 'CASE-${DateTime.now().millisecondsSinceEpoch}';
+    }
+  }
+
+  Future<String> uploadImage(String filePath, String fileName) async {
+    // 1. Read file
+    final file = File(filePath);
+    final bytes = await file.readAsBytes();
+
+    // 2. Upload to 'Images' bucket
+    // Note: Ensure this bucket is created in Supabase dashboard
+    final storagePath = 'reports/$fileName';
+    await _supabase.storage
+        .from('Images')
+        .uploadBinary(
+          storagePath,
+          bytes,
+          fileOptions: const FileOptions(upsert: true),
+        );
+
+    // 3. Get Public URL
+    final publicUrl = _supabase.storage
+        .from('Images')
+        .getPublicUrl(storagePath);
+    return publicUrl;
   }
 
   Future<List<Report>> getReports() async {

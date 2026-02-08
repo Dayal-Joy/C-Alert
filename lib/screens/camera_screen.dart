@@ -36,6 +36,7 @@ class _CameraScreenState extends State<CameraScreen> {
   bool _isCapturing = false;
   String? _lastPickedImagePath;
   String? _initializationError;
+  FlashMode _flashMode = FlashMode.off;
 
   @override
   void initState() {
@@ -138,6 +139,13 @@ class _CameraScreenState extends State<CameraScreen> {
 
       await _cameraController!.initialize();
 
+      // Set initial flash mode
+      try {
+        await _cameraController!.setFlashMode(_flashMode);
+      } catch (e) {
+        debugPrint('⚠️ Failed to set flash mode: $e');
+      }
+
       debugPrint('✅ Camera controller initialized');
 
       if (mounted) {
@@ -177,6 +185,58 @@ class _CameraScreenState extends State<CameraScreen> {
     } catch (e) {
       debugPrint('❌ Error switching camera: $e');
       _showErrorDialog('Camera Error', 'Failed to switch camera: $e');
+    }
+  }
+
+  /// Toggle Flash Mode
+  Future<void> _toggleFlashMode() async {
+    if (_cameraController == null) return;
+
+    // Cycle: Off -> Auto -> Always -> Torch -> Off
+    FlashMode newMode;
+    switch (_flashMode) {
+      case FlashMode.off:
+        newMode = FlashMode.auto;
+        break;
+      case FlashMode.auto:
+        newMode = FlashMode.always;
+        break;
+      case FlashMode.always:
+        newMode = FlashMode.torch;
+        break;
+      case FlashMode.torch:
+        newMode = FlashMode.off;
+        break;
+    }
+
+    try {
+      await _cameraController!.setFlashMode(newMode);
+      setState(() {
+        _flashMode = newMode;
+      });
+      debugPrint('⚡ Flash mode set to: $newMode');
+    } catch (e) {
+      debugPrint('❌ Error setting flash mode: $e');
+      // If torch fails (some devices), skip to off
+      if (newMode == FlashMode.torch) {
+        try {
+          await _cameraController!.setFlashMode(FlashMode.off);
+          setState(() => _flashMode = FlashMode.off);
+        } catch (_) {}
+      }
+    }
+  }
+
+  IconData _getFlashIcon() {
+    switch (_flashMode) {
+      case FlashMode.off:
+        return Icons.flash_off;
+      case FlashMode.auto:
+        return Icons.flash_auto;
+      case FlashMode.always:
+        return Icons.flash_on;
+      case FlashMode.torch:
+        return Icons.highlight;
     }
   }
 
@@ -247,16 +307,6 @@ class _CameraScreenState extends State<CameraScreen> {
   /// Pick an image from the gallery and navigate to preview
   Future<void> _pickFromGallery() async {
     try {
-      // Request photos/gallery permission where needed
-      final permission = await Permission.photos.request();
-      if (permission.isDenied) {
-        _showErrorDialog(
-          'Permission Denied',
-          'Gallery permission is required to pick images.',
-        );
-        return;
-      }
-
       final ImagePicker picker = ImagePicker();
       XFile? picked;
 
@@ -495,16 +545,23 @@ class _CameraScreenState extends State<CameraScreen> {
                     ),
 
                     // Switch camera button
-                    if (_cameras.length > 1)
-                      IconButton(
-                        icon: const Icon(
-                          Icons.flip_camera_android,
-                          color: Colors.white,
+                    Row(
+                      children: [
+                        // Flash Toggle Button
+                        IconButton(
+                          icon: Icon(_getFlashIcon(), color: Colors.white),
+                          onPressed: _isCapturing ? null : _toggleFlashMode,
                         ),
-                        onPressed: _isCapturing ? null : _switchCamera,
-                      )
-                    else
-                      const SizedBox(width: 48), // Placeholder for alignment
+                        if (_cameras.length > 1)
+                          IconButton(
+                            icon: const Icon(
+                              Icons.flip_camera_android,
+                              color: Colors.white,
+                            ),
+                            onPressed: _isCapturing ? null : _switchCamera,
+                          ),
+                      ],
+                    ),
                   ],
                 ),
               ),

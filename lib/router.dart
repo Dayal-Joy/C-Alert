@@ -10,21 +10,28 @@ import 'screens/preview_screen.dart';
 import 'screens/success_screen.dart';
 import 'screens/my_reports_screen.dart';
 import 'screens/report_details_screen.dart';
-// heatmap screen import removed (unused)
+import 'screens/heatmap_screen.dart';
 import 'providers/report_provider.dart';
 
 final GoRouter router = GoRouter(
   routes: [
     GoRoute(path: '/', builder: (context, state) => const SplashScreen()),
-    GoRoute(path: '/start', builder: (context, state) => const StartChoiceScreen()),
+    GoRoute(
+      path: '/start',
+      builder: (context, state) => const StartChoiceScreen(),
+    ),
     GoRoute(path: '/login', builder: (context, state) => const LoginScreen()),
-    GoRoute(path: '/authorities_dashboard', builder: (context, state) => const AuthoritiesDashboardScreen()),
+    GoRoute(
+      path: '/authorities_dashboard',
+      builder: (context, state) => const AuthoritiesDashboardScreen(),
+    ),
     // '/report_choice' removed: 'Report' now opens camera directly
     GoRoute(path: '/home', builder: (context, state) => const HomeScreen()),
     GoRoute(
-      path: '/camera',
-      builder: (context, state) => const CameraScreen(),
+      path: '/heatmap',
+      builder: (context, state) => const HeatmapScreen(),
     ),
+    GoRoute(path: '/camera', builder: (context, state) => const CameraScreen()),
     GoRoute(
       path: '/gallery',
       builder: (context, state) => const GalleryPickerScreen(),

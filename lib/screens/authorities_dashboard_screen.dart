@@ -99,8 +99,22 @@ class _AuthoritiesDashboardScreenState
                     ),
                     trailing: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
+                      crossAxisAlignment: CrossAxisAlignment.end,
                       children: [
-                        if (r.authenticityScore != null)
+                        if (r.aiLabel != null)
+                          Text(
+                            r.aiLabel == 'Real'
+                                ? 'Real'
+                                : 'Modified (AI/Morphed)',
+                            style: TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 12,
+                              color: r.aiLabel == 'Real'
+                                  ? Colors.green
+                                  : Colors.red,
+                            ),
+                          )
+                        else if (r.authenticityScore != null)
                           Text(
                             '${(r.authenticityScore! * 100).toStringAsFixed(0)}%',
                             style: const TextStyle(fontWeight: FontWeight.bold),
