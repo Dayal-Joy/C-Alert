@@ -233,10 +233,19 @@ class TfliteService {
             ? _hyperrealLabels[hrMaxIndex]
             : 'Unknown';
 
-        // Override logic:
-        // If Hyperreal says "AI", it is AI.
-        // If Hyperreal says "Real", it is Real.
-        if (hrLabel == 'AI') {
+        // Override logic based on test_hyper.py:
+        // Threshold: 0.70. If confidence < 0.70, treat as 'INCONCLUSIVE' -> 'AI'.
+        // If >= 0.70, trust the label.
+        const double hyperConfidenceThreshold = 0.70;
+
+        if (hrMaxScore < hyperConfidenceThreshold) {
+          debugPrint(
+            '⚠️ Hyperreal model INCONCLUSIVE (Conf: ${hrMaxScore.toStringAsFixed(3)} < $hyperConfidenceThreshold). Defaulting to AI.',
+          );
+          label = 'AI';
+          maxScore = hrMaxScore;
+          probs = hrProbs;
+        } else if (hrLabel == 'AI') {
           debugPrint(
             '⚠️ Hyperreal model detected AI! Overriding Base "Real" result.',
           );
