@@ -74,101 +74,261 @@ class _LoginScreenState extends State<LoginScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final roleLabel = (_role == 'authority') ? 'Authority' : 'Citizen';
+    final colors = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+    final isAuthority = _role == 'authority';
+    final roleLabel = isAuthority ? 'Authority' : 'Citizen';
 
     return Scaffold(
-      appBar: AppBar(title: Text('$roleLabel Login')),
-      body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(24.0),
-          child: Form(
-            key: _formKey,
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                // Email field with validation for authority role
-                TextFormField(
-                  controller: _emailCtrl,
-                  keyboardType: TextInputType.emailAddress,
-                  decoration: const InputDecoration(labelText: 'Email'),
-                  validator: (value) {
-                    final v = (value ?? '').trim();
-                    // Authority: strict validation
-                    if (_role == 'authority') {
-                      if (v.isEmpty) return 'Email is required';
-                      if (v.contains(' ')) return 'No spaces allowed in email';
-
-                      // Regex: local and domain must start/end with alphanumeric, single @, valid TLD
-                      final emailReg = RegExp(
-                        r'^[A-Za-z0-9](?:[A-Za-z0-9._%+\-]{0,62}[A-Za-z0-9])?@[A-Za-z0-9](?:[A-Za-z0-9\-]{0,61}[A-Za-z0-9])?(?:\.[A-Za-z]{2,6})+$',
-                      );
-                      if (!emailReg.hasMatch(v))
-                        return 'Enter a valid email (username@example.com)';
-
-                      // Ensure exactly one @
-                      if ('@'.allMatches(v).length != 1)
-                        return 'Email must contain exactly one @ symbol';
-
-                      return null;
-                    }
-
-                    // Citizen: basic checks
-                    if (v.isEmpty) return 'Email is required';
-                    if (v.contains(' ')) return 'No spaces allowed in email';
-                    return null;
-                  },
-                ),
-
-                const SizedBox(height: 12),
-
-                // Password
-                TextFormField(
-                  controller: _passCtrl,
-                  obscureText: _obscurePassword,
-                  decoration: InputDecoration(
-                    labelText: 'Password',
-                    suffixIcon: IconButton(
-                      icon: Icon(
-                        _obscurePassword
-                            ? Icons.visibility_off
-                            : Icons.visibility,
+      extendBodyBehindAppBar: true,
+      appBar: AppBar(
+        backgroundColor: Colors.transparent,
+        elevation: 0,
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back_ios_new),
+          onPressed: () => context.go('/'),
+        ),
+      ),
+      body: Container(
+        width: double.infinity,
+        height: double.infinity,
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [
+              colors.primary.withOpacity(0.05),
+              colors.surface,
+              colors.primary.withOpacity(0.1),
+            ],
+          ),
+        ),
+        child: SafeArea(
+          child: Center(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.symmetric(horizontal: 24.0),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 400),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    // TOP ICON SECTION
+                    Container(
+                      padding: const EdgeInsets.all(20),
+                      decoration: BoxDecoration(
+                        color: isAuthority ? colors.primary : colors.secondary,
+                        shape: BoxShape.circle,
+                        boxShadow: [
+                          BoxShadow(
+                            color:
+                                (isAuthority
+                                        ? colors.primary
+                                        : colors.secondary)
+                                    .withOpacity(0.3),
+                            blurRadius: 20,
+                            offset: const Offset(0, 10),
+                          ),
+                        ],
                       ),
-                      onPressed: () {
-                        setState(() {
-                          _obscurePassword = !_obscurePassword;
-                        });
-                      },
+                      child: Icon(
+                        isAuthority ? Icons.admin_panel_settings : Icons.person,
+                        size: 48,
+                        color: colors.onPrimary,
+                      ),
                     ),
-                  ),
-                ),
+                    const SizedBox(height: 32),
 
-                const SizedBox(height: 20),
+                    // TEXT HEADER
+                    Text(
+                      '$roleLabel Secure Login',
+                      style: textTheme.headlineSmall?.copyWith(
+                        fontWeight: FontWeight.bold,
+                        color: colors.onBackground,
+                        letterSpacing: -0.5,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      'Enter your credentials to access the portal',
+                      style: textTheme.bodyMedium?.copyWith(
+                        color: colors.onSurfaceVariant,
+                      ),
+                      textAlign: TextAlign.center,
+                    ),
+                    const SizedBox(height: 48),
 
-                // Login button
-                SizedBox(
-                  width: double.infinity,
-                  child: ElevatedButton(
-                    onPressed: _isLoading ? null : _performLogin,
-                    child: _isLoading
-                        ? const SizedBox(
-                            height: 20,
-                            width: 20,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              color: Colors.white,
+                    // LOGIN CARD
+                    Container(
+                      padding: const EdgeInsets.all(32),
+                      decoration: BoxDecoration(
+                        color: colors.surface,
+                        borderRadius: BorderRadius.circular(24),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withOpacity(0.05),
+                            blurRadius: 20,
+                            offset: const Offset(0, 4),
+                          ),
+                        ],
+                        border: Border.all(
+                          color: colors.outline.withOpacity(0.1),
+                        ),
+                      ),
+                      child: Form(
+                        key: _formKey,
+                        child: Column(
+                          children: [
+                            TextFormField(
+                              controller: _emailCtrl,
+                              keyboardType: TextInputType.emailAddress,
+                              style: textTheme.bodyLarge,
+                              decoration: InputDecoration(
+                                labelText: 'Professional Email',
+                                hintText: 'user@example.com',
+                                prefixIcon: const Icon(Icons.email_outlined),
+                                filled: true,
+                                fillColor: colors.surfaceVariant.withOpacity(
+                                  0.2,
+                                ),
+                                border: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(16),
+                                  borderSide: BorderSide.none,
+                                ),
+                                enabledBorder: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(16),
+                                  borderSide: BorderSide.none,
+                                ),
+                                focusedBorder: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(16),
+                                  borderSide: BorderSide(
+                                    color: colors.primary,
+                                    width: 2,
+                                  ),
+                                ),
+                                labelStyle: TextStyle(
+                                  color: colors.onSurfaceVariant,
+                                ),
+                              ),
+                              validator: (value) {
+                                final v = (value ?? '').trim();
+                                if (v.isEmpty) return 'Email is required';
+                                if (v.contains(' ')) return 'No spaces allowed';
+                                if (isAuthority) {
+                                  final emailReg = RegExp(
+                                    r'^[A-Za-z0-9](?:[A-Za-z0-9._%+\-]{0,62}[A-Za-z0-9])?@[A-Za-z0-9](?:[A-Za-z0-9\-]{0,61}[A-Za-z0-9])?(?:\.[A-Za-z]{2,6})+$',
+                                  );
+                                  if (!emailReg.hasMatch(v))
+                                    return 'Enter a valid professional email';
+                                }
+                                return null;
+                              },
                             ),
-                          )
-                        : Text('Login as $roleLabel'),
-                  ),
-                ),
+                            const SizedBox(height: 20),
+                            TextFormField(
+                              controller: _passCtrl,
+                              obscureText: _obscurePassword,
+                              style: textTheme.bodyLarge,
+                              decoration: InputDecoration(
+                                labelText: 'Password',
+                                prefixIcon: const Icon(Icons.lock_outline),
+                                filled: true,
+                                fillColor: colors.surfaceVariant.withOpacity(
+                                  0.2,
+                                ),
+                                border: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(16),
+                                  borderSide: BorderSide.none,
+                                ),
+                                enabledBorder: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(16),
+                                  borderSide: BorderSide.none,
+                                ),
+                                focusedBorder: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(16),
+                                  borderSide: BorderSide(
+                                    color: colors.primary,
+                                    width: 2,
+                                  ),
+                                ),
+                                labelStyle: TextStyle(
+                                  color: colors.onSurfaceVariant,
+                                ),
+                                suffixIcon: IconButton(
+                                  icon: Icon(
+                                    _obscurePassword
+                                        ? Icons.visibility_off
+                                        : Icons.visibility,
+                                    size: 20,
+                                  ),
+                                  onPressed: () => setState(
+                                    () => _obscurePassword = !_obscurePassword,
+                                  ),
+                                ),
+                              ),
+                              validator: (v) => (v == null || v.isEmpty)
+                                  ? 'Password is required'
+                                  : null,
+                            ),
+                            const SizedBox(height: 32),
 
-                const SizedBox(height: 12),
+                            // LOGIN BUTTON
+                            SizedBox(
+                              width: double.infinity,
+                              height: 56,
+                              child: ElevatedButton(
+                                onPressed: _isLoading ? null : _performLogin,
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: isAuthority
+                                      ? colors.primary
+                                      : colors.secondary,
+                                  foregroundColor: colors.onPrimary,
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(16),
+                                  ),
+                                  elevation: 0,
+                                ),
+                                child: _isLoading
+                                    ? const SizedBox(
+                                        height: 24,
+                                        width: 24,
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 2,
+                                          color: Colors.white,
+                                        ),
+                                      )
+                                    : Text(
+                                        'Sign In',
+                                        style: textTheme.titleMedium?.copyWith(
+                                          fontWeight: FontWeight.bold,
+                                          color: colors.onPrimary,
+                                        ),
+                                      ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 24),
 
-                TextButton(
-                  onPressed: () => context.go('/start'),
-                  child: const Text('Choose different role'),
+                    // FOOTER
+                    TextButton(
+                      onPressed: () => context.go('/'),
+                      style: TextButton.styleFrom(
+                        foregroundColor: colors.primary,
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(Icons.switch_account_outlined, size: 18),
+                          const SizedBox(width: 8),
+                          const Text('Choose different role'),
+                        ],
+                      ),
+                    ),
+                  ],
                 ),
-              ],
+              ),
             ),
           ),
         ),

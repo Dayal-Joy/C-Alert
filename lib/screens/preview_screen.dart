@@ -185,334 +185,276 @@ class _PreviewScreenState extends State<PreviewScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final ColorScheme colors = Theme.of(context).colorScheme;
-    final TextTheme textTheme = Theme.of(context).textTheme;
+    final colors = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Review Report'), elevation: 2),
+      backgroundColor: colors.surfaceVariant.withOpacity(0.3),
       body: Consumer<ReportProvider>(
         builder: (context, reportProvider, _) {
-          return SingleChildScrollView(
-            child: Padding(
-              padding: const EdgeInsets.all(16.0),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  // IMAGE PREVIEW SECTION
-                  _buildImagePreviewSection(colors, textTheme),
-
-                  const SizedBox(height: 24),
-
-                  // IMAGE DETAILS COLLAPSIBLE PANEL
-                  _buildDetailsPanel(colors, textTheme, reportProvider),
-
-                  const SizedBox(height: 24),
-
-                  // LOCATION SECTION
-                  _buildLocationSection(colors, textTheme, reportProvider),
-
-                  const SizedBox(height: 24),
-
-                  // LOCATION MISMATCH WARNING (if applicable)
-                  if (_hasLocationMismatch(reportProvider))
-                    _buildLocationMismatchWarning(colors, textTheme),
-
-                  const SizedBox(height: 24),
-
-                  // DESCRIPTION INPUT
-                  _buildDescriptionInput(colors, textTheme),
-
-                  const SizedBox(height: 20),
-
-                  // TOGGLES SECTION
-                  _buildTogglesSection(colors, textTheme, reportProvider),
-
-                  const SizedBox(height: 24),
-
-                  // UPLOAD PROGRESS BAR
-                  if (reportProvider.isUploading)
-                    _buildProgressBar(colors, reportProvider),
-
-                  const SizedBox(height: 20),
-
-                  // SUBMIT BUTTON
-                  _buildSubmitButton(colors, reportProvider),
-
-                  const SizedBox(height: 16),
-                ],
+          return CustomScrollView(
+            slivers: [
+              // MODERN APP BAR WITH IMAGE INTEGRATION
+              SliverAppBar(
+                expandedHeight: 350,
+                pinned: true,
+                elevation: 0,
+                backgroundColor: colors.primary,
+                leading: IconButton(
+                  icon: Container(
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      color: Colors.black.withOpacity(0.3),
+                      shape: BoxShape.circle,
+                    ),
+                    child: const Icon(
+                      Icons.arrow_back_ios_new,
+                      color: Colors.white,
+                      size: 20,
+                    ),
+                  ),
+                  onPressed: () => context.pop(),
+                ),
+                flexibleSpace: FlexibleSpaceBar(
+                  title: Text(
+                    'Review Report',
+                    style: textTheme.titleLarge?.copyWith(
+                      color: Colors.white,
+                      fontWeight: FontWeight.bold,
+                      shadows: [
+                        const Shadow(color: Colors.black45, blurRadius: 10),
+                      ],
+                    ),
+                  ),
+                  background: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      Hero(
+                        tag: 'incident_image',
+                        child: Image.file(
+                          File(widget.imagePath),
+                          fit: BoxFit.cover,
+                        ),
+                      ),
+                      const DecoratedBox(
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                            colors: [
+                              Colors.black26,
+                              Colors.transparent,
+                              Colors.black54,
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               ),
-            ),
+
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 24, 20, 100),
+                  child: Column(
+                    children: [
+                      // LOCATION STATUS CARD
+                      _buildModernLocationCard(
+                        colors,
+                        textTheme,
+                        reportProvider,
+                      ),
+
+                      const SizedBox(height: 20),
+
+                      // DESCRIPTION INPUT CARD
+                      _buildModernInputCard(colors, textTheme),
+
+                      const SizedBox(height: 20),
+
+                      // DETAILS & TOGGLES CARD
+                      _buildModernSettingsCard(
+                        colors,
+                        textTheme,
+                        reportProvider,
+                      ),
+
+                      const SizedBox(height: 32),
+
+                      // UPLOAD STATUS (If uploading)
+                      if (reportProvider.isUploading)
+                        _buildModernUploadProgress(
+                          colors,
+                          textTheme,
+                          reportProvider,
+                        ),
+
+                      const SizedBox(height: 32),
+
+                      // FINAL SUBMIT BUTTON
+                      _buildModernSubmitButton(
+                        colors,
+                        textTheme,
+                        reportProvider,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
           );
         },
       ),
     );
   }
 
-  /// Build image preview section
-  Widget _buildImagePreviewSection(ColorScheme colors, TextTheme textTheme) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          'Incident Photo',
-          style: textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
-        ),
-        const SizedBox(height: 12),
-        Container(
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(16),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withOpacity(0.1),
-                blurRadius: 8,
-                offset: const Offset(0, 2),
-              ),
-            ],
-          ),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(16),
-            child: Image.file(
-              File(widget.imagePath),
-              fit: BoxFit.cover,
-              height: 300,
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-
-  /// Build collapsible details panel
-  Widget _buildDetailsPanel(
+  Widget _buildModernLocationCard(
     ColorScheme colors,
     TextTheme textTheme,
-    ReportProvider reportProvider,
+    ReportProvider provider,
   ) {
+    final hasMismatch = _hasLocationMismatch(provider);
+    final distance = provider.distanceMismatch;
+    final imgLat = provider.exifData['latitude'] as double?;
+    final imgLng = provider.exifData['longitude'] as double?;
+
     return Container(
+      padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: colors.surfaceVariant,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: colors.outline.withOpacity(0.3)),
-      ),
-      child: Column(
-        children: [
-          // Collapsible header
-          Material(
-            color: Colors.transparent,
-            child: InkWell(
-              onTap: () =>
-                  setState(() => _isDetailsExpanded = !_isDetailsExpanded),
-              borderRadius: const BorderRadius.vertical(
-                top: Radius.circular(12),
-              ),
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      'Image Details',
-                      style: textTheme.titleSmall?.copyWith(
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    Icon(
-                      _isDetailsExpanded
-                          ? Icons.expand_less
-                          : Icons.expand_more,
-                      color: colors.primary,
-                    ),
-                  ],
-                ),
-              ),
-            ),
+        color: colors.surface,
+        borderRadius: BorderRadius.circular(24),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.05),
+            blurRadius: 20,
+            offset: const Offset(0, 4),
           ),
-          // Expandable content
-          if (_isDetailsExpanded) ...[
-            const Divider(height: 0),
-            Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // Timestamp
-                  _buildDetailItem(
-                    label: 'Timestamp',
-                    value: _formatTimestamp(
-                      reportProvider.exifData['timestamp'] as String?,
-                    ),
-                    icon: Icons.access_time,
-                    colors: colors,
-                    textTheme: textTheme,
-                  ),
-                  const SizedBox(height: 12),
-                  // Dimensions
-                  _buildDetailItem(
-                    label: 'Dimensions',
-                    value:
-                        '${reportProvider.exifData['width']} × ${reportProvider.exifData['height']}',
-                    icon: Icons.image,
-                    colors: colors,
-                    textTheme: textTheme,
-                  ),
-                  const SizedBox(height: 12),
-                  // Source
-                  _buildDetailItem(
-                    label: 'Source',
-                    value: reportProvider.exifData['source'] ?? 'Unknown',
-                    icon: Icons.photo_camera,
-                    colors: colors,
-                    textTheme: textTheme,
-                  ),
-                ],
-              ),
-            ),
-          ],
         ],
-      ),
-    );
-  }
-
-  /// Build detail item row
-  Widget _buildDetailItem({
-    required String label,
-    required String value,
-    required IconData icon,
-    required ColorScheme colors,
-    required TextTheme textTheme,
-  }) {
-    return Row(
-      children: [
-        Icon(icon, size: 20, color: colors.primary),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                label,
-                style: textTheme.labelSmall?.copyWith(
-                  color: colors.onSurfaceVariant,
-                ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                value,
-                style: textTheme.bodyMedium?.copyWith(
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-
-  /// Build location section
-  Widget _buildLocationSection(
-    ColorScheme colors,
-    TextTheme textTheme,
-    ReportProvider reportProvider,
-  ) {
-    // Extract Image Location from EXIF if available
-    final imgLat = reportProvider.exifData['latitude'] as double?;
-    final imgLng = reportProvider.exifData['longitude'] as double?;
-    final hasImageLoc = imgLat != null && imgLng != null;
-
-    final distance = reportProvider.distanceMismatch;
-
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: colors.primaryContainer.withOpacity(0.3),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: colors.primary.withOpacity(0.3)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Icon(Icons.location_on_outlined, size: 20, color: colors.primary),
-              const SizedBox(width: 8),
-              Text(
-                'Location Verification',
-                style: textTheme.titleSmall?.copyWith(
-                  fontWeight: FontWeight.bold,
+              Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: (hasMismatch ? Colors.orange : colors.primary)
+                      .withOpacity(0.1),
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(
+                  hasMismatch ? Icons.location_off : Icons.verified_user,
+                  color: hasMismatch ? Colors.orange : colors.primary,
+                  size: 20,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      hasMismatch
+                          ? 'Location Discrepancy'
+                          : 'Location Verified',
+                      style: textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    Text(
+                      hasMismatch
+                          ? 'Distance mismatch detected'
+                          : 'Secure GPS tag confirmed',
+                      style: textTheme.labelSmall?.copyWith(
+                        color: colors.outline,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              // CLEARANCE BADGE
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 4,
+                ),
+                decoration: BoxDecoration(
+                  color: (hasMismatch ? Colors.red : Colors.green).withOpacity(
+                    0.1,
+                  ),
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(
+                    color: (hasMismatch ? Colors.red : Colors.green)
+                        .withOpacity(0.3),
+                  ),
+                ),
+                child: Text(
+                  hasMismatch ? 'FLAGGED' : 'CLEARED',
+                  style: textTheme.labelSmall?.copyWith(
+                    fontWeight: FontWeight.bold,
+                    color: hasMismatch ? Colors.red : Colors.green,
+                  ),
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 16),
-
-          if (reportProvider.isLocationLoading)
-            const Center(
-              child: Padding(
-                padding: EdgeInsets.symmetric(vertical: 8),
-                child: CircularProgressIndicator(),
-              ),
-            )
-          else if (reportProvider.locationError != null)
-            Text(
-              '❌ ${reportProvider.locationError}',
-              style: textTheme.bodySmall?.copyWith(color: colors.error),
+          if (provider.isLocationLoading)
+            const Padding(
+              padding: EdgeInsets.only(top: 16),
+              child: LinearProgressIndicator(minHeight: 2),
             )
           else ...[
-            // Report Location (Device)
-            if (reportProvider.currentPosition != null)
-              _buildDetailItem(
-                label: 'Device Location (Current)',
-                value:
-                    '${reportProvider.currentPosition!.latitude.toStringAsFixed(5)}, ${reportProvider.currentPosition!.longitude.toStringAsFixed(5)}',
-                icon: Icons.my_location,
-                colors: colors,
-                textTheme: textTheme,
-              ),
+            const SizedBox(height: 24),
 
-            if (hasImageLoc) ...[
-              const SizedBox(height: 12),
-              // Image Location (EXIF)
-              _buildDetailItem(
-                label: 'Image Location (EXIF)',
-                value:
-                    '${imgLat.toStringAsFixed(5)}, ${imgLng.toStringAsFixed(5)}',
-                icon: Icons.image_search,
-                colors: colors,
-                textTheme: textTheme,
-              ),
-            ],
+            // Current Location Row
+            _buildModernLocationDetail(
+              'Your Location',
+              provider.currentPosition != null
+                  ? '${provider.currentPosition!.latitude.toStringAsFixed(5)}, ${provider.currentPosition!.longitude.toStringAsFixed(5)}'
+                  : 'Fetching...',
+              Icons.my_location,
+              colors,
+            ),
+
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 12),
+              child: Divider(height: 1, thickness: 0.5),
+            ),
+
+            // EXIF Location Row
+            _buildModernLocationDetail(
+              'Photo Location (EXIF)',
+              (imgLat != null && imgLng != null)
+                  ? '${imgLat.toStringAsFixed(5)}, ${imgLng.toStringAsFixed(5)}'
+                  : 'No GPS data',
+              Icons.image_search,
+              colors,
+            ),
 
             if (distance != null) ...[
-              const SizedBox(height: 12),
+              const SizedBox(height: 16),
               Container(
-                padding: const EdgeInsets.all(8),
+                padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: colors.surface,
-                  borderRadius: BorderRadius.circular(8),
+                  color: colors.surfaceVariant.withOpacity(0.3),
+                  borderRadius: BorderRadius.circular(12),
                 ),
                 child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Icon(
-                      Icons.straighten,
-                      size: 16,
-                      color: colors.onSurfaceVariant,
-                    ),
-                    const SizedBox(width: 8),
                     Text(
-                      'Distance Diff:',
-                      style: textTheme.bodySmall?.copyWith(
-                        color: colors.onSurfaceVariant,
+                      'Distance Difference',
+                      style: textTheme.labelSmall?.copyWith(
+                        fontWeight: FontWeight.w500,
                       ),
                     ),
-                    const SizedBox(width: 8),
                     Text(
-                      '${distance.toStringAsFixed(1)} meters',
-                      style: textTheme.bodyMedium?.copyWith(
+                      '${distance.toStringAsFixed(1)}m',
+                      style: textTheme.bodySmall?.copyWith(
                         fontWeight: FontWeight.bold,
-                        color: reportProvider.hasLocationMismatch
-                            ? colors.error
-                            : colors.primary,
+                        color: hasMismatch ? Colors.red : colors.primary,
                       ),
                     ),
                   ],
@@ -525,47 +467,194 @@ class _PreviewScreenState extends State<PreviewScreen> {
     );
   }
 
-  /// Build location mismatch warning
-  Widget _buildLocationMismatchWarning(
+  Widget _buildModernLocationDetail(
+    String label,
+    String val,
+    IconData icon,
     ColorScheme colors,
-    TextTheme textTheme,
   ) {
-    final provider = context.read<ReportProvider>();
-    final distance = provider.distanceMismatch ?? 0;
+    return Row(
+      children: [
+        Icon(icon, size: 16, color: colors.outline),
+        const SizedBox(width: 8),
+        Text(
+          label,
+          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500),
+        ),
+        const Spacer(),
+        Text(
+          val,
+          style: TextStyle(
+            fontSize: 12,
+            color: colors.outline,
+            fontFamily: 'monospace',
+          ),
+        ),
+      ],
+    );
+  }
 
+  Widget _buildModernInputCard(ColorScheme colors, TextTheme textTheme) {
     return Container(
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: Colors.orange.shade50,
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: Colors.orange.shade300),
+        color: colors.surface,
+        borderRadius: BorderRadius.circular(24),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.05),
+            blurRadius: 20,
+            offset: const Offset(0, 4),
+          ),
+        ],
       ),
-      child: Row(
+      child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(
-            Icons.warning_amber_rounded,
-            color: Colors.orange.shade900,
-            size: 24,
+          Text(
+            'Incident Details',
+            style: textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
           ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+          const SizedBox(height: 16),
+          TextField(
+            controller: _descriptionController,
+            maxLines: 4,
+            style: textTheme.bodyMedium,
+            decoration: InputDecoration(
+              hintText: 'Describe the emergency or incident...',
+              hintStyle: TextStyle(color: colors.outline.withOpacity(0.5)),
+              filled: true,
+              fillColor: colors.surfaceVariant.withOpacity(0.2),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(16),
+                borderSide: BorderSide.none,
+              ),
+              contentPadding: const EdgeInsets.all(16),
+            ),
+            onChanged: (v) => setState(() {}),
+          ),
+          const SizedBox(height: 8),
+          Align(
+            alignment: Alignment.centerRight,
+            child: Text(
+              '${_descriptionController.text.length} / 500',
+              style: textTheme.labelSmall?.copyWith(color: colors.outline),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildModernSettingsCard(
+    ColorScheme colors,
+    TextTheme textTheme,
+    ReportProvider provider,
+  ) {
+    return Container(
+      decoration: BoxDecoration(
+        color: colors.surface,
+        borderRadius: BorderRadius.circular(24),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.05),
+            blurRadius: 20,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Column(
+        children: [
+          // Anonymous Toggle
+          ListTile(
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: 20,
+              vertical: 8,
+            ),
+            leading: Container(
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                color: colors.secondaryContainer,
+                shape: BoxShape.circle,
+              ),
+              child: Icon(
+                Icons.privacy_tip_outlined,
+                color: colors.secondary,
+                size: 20,
+              ),
+            ),
+            title: const Text(
+              'Anonymous Submission',
+              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+            ),
+            subtitle: const Text(
+              'Keep your personal info hidden',
+              style: TextStyle(fontSize: 12),
+            ),
+            trailing: Switch.adaptive(
+              value: provider.shareAnonymously,
+              onChanged: (_) => provider.toggleShareAnonymously(),
+            ),
+          ),
+
+          // Identity Fields
+          AnimatedSize(
+            duration: const Duration(milliseconds: 300),
+            child: !provider.shareAnonymously
+                ? Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+                    child: Column(
+                      children: [
+                        const Divider(),
+                        const SizedBox(height: 12),
+                        _buildModernTextField(
+                          _nameController,
+                          'Full Name',
+                          Icons.person_outline,
+                          colors,
+                        ),
+                        const SizedBox(height: 12),
+                        _buildModernTextField(
+                          _contactController,
+                          'Phone/Contact',
+                          Icons.phone_outlined,
+                          colors,
+                        ),
+                      ],
+                    ),
+                  )
+                : const SizedBox.shrink(),
+          ),
+
+          const Divider(height: 1),
+
+          // Image Meta Info
+          Theme(
+            data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+            child: ExpansionTile(
+              leading: const Padding(
+                padding: EdgeInsets.only(left: 4),
+                child: Icon(Icons.info_outline, size: 20),
+              ),
+              title: const Text(
+                'Metadata Details',
+                style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
+              ),
+              childrenPadding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
               children: [
-                Text(
-                  'Location Mismatch Detected',
-                  style: textTheme.labelLarge?.copyWith(
-                    color: Colors.orange.shade900,
-                    fontWeight: FontWeight.bold,
-                  ),
+                _buildMetaRow(
+                  'Original Timestamp',
+                  _formatTimestamp(provider.exifData['timestamp'] as String?),
                 ),
-                const SizedBox(height: 4),
-                Text(
-                  'The photo location is ${distance.toStringAsFixed(0)}m away from your current location. Please ensure you are reporting from the scene.',
-                  style: textTheme.bodySmall?.copyWith(
-                    color: Colors.orange.shade900,
-                  ),
+                const SizedBox(height: 8),
+                _buildMetaRow(
+                  'Capture Device',
+                  provider.exifData['source'] ?? 'Unknown',
+                ),
+                const SizedBox(height: 8),
+                _buildMetaRow(
+                  'Image Resolution',
+                  '${provider.exifData['width'] ?? '0'}px × ${provider.exifData['height'] ?? '0'}px',
                 ),
               ],
             ),
@@ -575,230 +664,139 @@ class _PreviewScreenState extends State<PreviewScreen> {
     );
   }
 
-  /// Build description input
-  Widget _buildDescriptionInput(ColorScheme colors, TextTheme textTheme) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          'Describe the Incident',
-          style: textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
+  Widget _buildModernTextField(
+    TextEditingController ctrl,
+    String label,
+    IconData icon,
+    ColorScheme colors,
+  ) {
+    return TextField(
+      controller: ctrl,
+      decoration: InputDecoration(
+        labelText: label,
+        prefixIcon: Icon(icon, size: 20),
+        filled: true,
+        fillColor: colors.surfaceVariant.withOpacity(0.1),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: BorderSide.none,
         ),
-        const SizedBox(height: 8),
-        TextField(
-          controller: _descriptionController,
-          maxLines: 5,
-          maxLength: 500,
-          decoration: InputDecoration(
-            hintText: 'Provide detailed information about the incident...',
-            border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-            filled: true,
-            fillColor: colors.surface,
-            counterText: '${_descriptionController.text.length}/500',
-          ),
-          onChanged: (value) => setState(() {}),
+        isDense: true,
+      ),
+    );
+  }
+
+  Widget _buildMetaRow(String label, String val) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        Text(label, style: const TextStyle(fontSize: 11, color: Colors.grey)),
+        Text(
+          val,
+          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold),
         ),
       ],
     );
   }
 
-  /// Build toggles section
-  Widget _buildTogglesSection(
+  Widget _buildModernUploadProgress(
     ColorScheme colors,
     TextTheme textTheme,
-    ReportProvider reportProvider,
+    ReportProvider provider,
   ) {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: colors.surfaceVariant.withOpacity(0.5),
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Column(
-        children: [
-          // Anonymous toggle
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Share Anonymously',
-                    style: textTheme.bodyMedium?.copyWith(
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
-                  Text(
-                    'Keep your identity private',
-                    style: textTheme.labelSmall?.copyWith(
-                      color: colors.onSurfaceVariant,
-                    ),
-                  ),
-                ],
-              ),
-              Switch(
-                value: reportProvider.shareAnonymously,
-                onChanged: (_) => reportProvider.toggleShareAnonymously(),
-              ),
-            ],
-          ),
-
-          // Animated Identity Fields
-          AnimatedSize(
-            duration: const Duration(milliseconds: 400),
-            curve: Curves.easeOutBack,
-            alignment: Alignment.topCenter,
-            child: !reportProvider.shareAnonymously
-                ? Column(
-                    children: [
-                      const Divider(height: 24),
-                      // Identity Header
-                      Row(
-                        children: [
-                          Icon(
-                            Icons.badge_outlined,
-                            size: 18,
-                            color: colors.primary,
-                          ),
-                          const SizedBox(width: 8),
-                          Text(
-                            'Reporter Details',
-                            style: textTheme.labelLarge?.copyWith(
-                              color: colors.primary,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 12),
-
-                      // Name Field
-                      TextField(
-                        controller: _nameController,
-                        textCapitalization: TextCapitalization.words,
-                        decoration: InputDecoration(
-                          labelText: 'Full Name',
-                          hintText: 'Enter your full name',
-                          isDense: true,
-                          prefixIcon: const Icon(Icons.person_outline),
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(12),
-                            borderSide: BorderSide(
-                              color: colors.outline.withOpacity(0.5),
-                            ),
-                          ),
-                          enabledBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(12),
-                            borderSide: BorderSide(
-                              color: colors.outline.withOpacity(0.3),
-                            ),
-                          ),
-                          filled: true,
-                          fillColor: colors.surface,
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-
-                      // Contact Field
-                      TextField(
-                        controller: _contactController,
-                        keyboardType: TextInputType.phone,
-                        decoration: InputDecoration(
-                          labelText: 'Contact Number',
-                          hintText: 'Enter your phone number',
-                          isDense: true,
-                          prefixIcon: const Icon(Icons.phone_outlined),
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(12),
-                            borderSide: BorderSide(
-                              color: colors.outline.withOpacity(0.5),
-                            ),
-                          ),
-                          enabledBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(12),
-                            borderSide: BorderSide(
-                              color: colors.outline.withOpacity(0.3),
-                            ),
-                          ),
-                          filled: true,
-                          fillColor: colors.surface,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                    ],
-                  )
-                : const SizedBox.shrink(),
-          ),
-        ],
-      ),
-    );
-  }
-
-  /// Build progress bar
-  Widget _buildProgressBar(ColorScheme colors, ReportProvider reportProvider) {
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text('Uploading...', style: Theme.of(context).textTheme.labelSmall),
+            Text('Encrypting & Uploading...', style: textTheme.labelMedium),
             Text(
-              '${(reportProvider.uploadProgress * 100).toStringAsFixed(0)}%',
-              style: Theme.of(
-                context,
-              ).textTheme.labelSmall?.copyWith(fontWeight: FontWeight.bold),
+              '${(provider.uploadProgress * 100).toInt()}%',
+              style: const TextStyle(fontWeight: FontWeight.bold),
             ),
           ],
         ),
         const SizedBox(height: 8),
-        LinearProgressIndicator(
-          value: reportProvider.uploadProgress,
-          backgroundColor: colors.surface,
-          valueColor: AlwaysStoppedAnimation<Color>(colors.primary),
-          minHeight: 6,
+        ClipRRect(
+          borderRadius: BorderRadius.circular(8),
+          child: LinearProgressIndicator(
+            value: provider.uploadProgress,
+            minHeight: 8,
+            backgroundColor: colors.surfaceVariant,
+          ),
         ),
       ],
     );
   }
 
-  /// Build submit button
-  Widget _buildSubmitButton(ColorScheme colors, ReportProvider reportProvider) {
-    return ElevatedButton.icon(
-      onPressed: reportProvider.isUploading ? null : _submitReport,
-      onLongPress: reportProvider.isUploading ? null : _toggleAiOverride,
-      icon: reportProvider.isUploading
-          ? SizedBox(
-              width: 20,
-              height: 20,
-              child: CircularProgressIndicator(
-                valueColor: AlwaysStoppedAnimation<Color>(colors.onPrimary),
-                strokeWidth: 2,
-              ),
-            )
-          : const Icon(Icons.upload),
-      label: Text(
-        reportProvider.isUploading ? 'Uploading...' : 'Submit Report',
+  Widget _buildModernSubmitButton(
+    ColorScheme colors,
+    TextTheme textTheme,
+    ReportProvider provider,
+  ) {
+    final bool isUploading = provider.isUploading;
+
+    return Container(
+      width: double.infinity,
+      height: 64,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(20),
+        boxShadow: [
+          BoxShadow(
+            color: colors.primary.withOpacity(0.4),
+            blurRadius: 15,
+            offset: const Offset(0, 8),
+          ),
+        ],
       ),
-      style: ElevatedButton.styleFrom(
-        padding: const EdgeInsets.symmetric(vertical: 14),
+      child: ElevatedButton(
+        onPressed: isUploading ? null : _submitReport,
+        onLongPress: isUploading ? null : _toggleAiOverride,
+        style: ElevatedButton.styleFrom(
+          backgroundColor: isUploading ? colors.outline : colors.primary,
+          foregroundColor: colors.onPrimary,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20),
+          ),
+          elevation: 0,
+        ),
+        child: isUploading
+            ? const SizedBox(
+                width: 24,
+                height: 24,
+                child: CircularProgressIndicator(
+                  color: Colors.white,
+                  strokeWidth: 2,
+                ),
+              )
+            : Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  const Icon(Icons.send_rounded),
+                  const SizedBox(width: 12),
+                  Text(
+                    'Submit Emergency Report',
+                    style: textTheme.titleMedium?.copyWith(
+                      color: colors.onPrimary,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ],
+              ),
       ),
     );
   }
 
-  /// Format timestamp
   String _formatTimestamp(String? timestamp) {
-    if (timestamp == null) return 'Unknown';
+    if (timestamp == null) return 'N/A';
     try {
-      final dateTime = DateTime.parse(timestamp);
-      return DateFormat('MMM dd, yyyy – hh:mm a').format(dateTime);
-    } catch (e) {
+      final dt = DateTime.parse(timestamp);
+      return DateFormat('MMM dd, yyyy • HH:mm').format(dt);
+    } catch (_) {
       return timestamp;
     }
   }
 
-  /// Check if location mismatch exists
   bool _hasLocationMismatch(ReportProvider reportProvider) {
     return reportProvider.hasLocationMismatch;
   }
