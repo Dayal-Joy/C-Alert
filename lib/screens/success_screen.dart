@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 /// SuccessScreen - Confirm successful report submission
-/// 
+///
 /// Features:
 /// - Animated green checkmark
 /// - Report ID display
@@ -11,11 +11,10 @@ import 'package:go_router/go_router.dart';
 /// - Clean, centered Material 3 layout
 class SuccessScreen extends StatefulWidget {
   final String reportId;
+  final String? caseNumber;
 
-  const SuccessScreen({
-    Key? key,
-    required this.reportId,
-  }) : super(key: key);
+  const SuccessScreen({Key? key, required this.reportId, this.caseNumber})
+    : super(key: key);
 
   @override
   State<SuccessScreen> createState() => _SuccessScreenState();
@@ -73,7 +72,8 @@ class _SuccessScreenState extends State<SuccessScreen>
       body: SafeArea(
         child: SingleChildScrollView(
           child: SizedBox(
-            height: MediaQuery.of(context).size.height -
+            height:
+                MediaQuery.of(context).size.height -
                 MediaQuery.of(context).padding.top -
                 MediaQuery.of(context).padding.bottom,
             child: Center(
@@ -93,10 +93,7 @@ class _SuccessScreenState extends State<SuccessScreen>
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
                             color: colors.primary.withOpacity(0.1),
-                            border: Border.all(
-                              color: colors.primary,
-                              width: 3,
-                            ),
+                            border: Border.all(color: colors.primary, width: 3),
                           ),
                           child: Icon(
                             Icons.check_circle,
@@ -121,7 +118,7 @@ class _SuccessScreenState extends State<SuccessScreen>
 
                     const SizedBox(height: 16),
 
-                    // REPORT ID
+                    // CASE NUMBER / REPORT ID
                     Container(
                       padding: const EdgeInsets.symmetric(
                         horizontal: 16,
@@ -137,7 +134,9 @@ class _SuccessScreenState extends State<SuccessScreen>
                       child: Column(
                         children: [
                           Text(
-                            'Report ID',
+                            widget.caseNumber != null
+                                ? 'Case Number'
+                                : 'Report ID',
                             style: textTheme.labelSmall?.copyWith(
                               color: colors.onSurfaceVariant,
                               fontWeight: FontWeight.w500,
@@ -145,17 +144,19 @@ class _SuccessScreenState extends State<SuccessScreen>
                           ),
                           const SizedBox(height: 4),
                           SelectableText(
-                            widget.reportId,
+                            widget.caseNumber ?? widget.reportId,
                             style: textTheme.titleMedium?.copyWith(
                               color: colors.primary,
                               fontFamily: 'monospace',
                               fontWeight: FontWeight.bold,
+                              fontSize: 20,
+                              letterSpacing: 1.2,
                             ),
                             textAlign: TextAlign.center,
                           ),
                           const SizedBox(height: 8),
                           Text(
-                            'Save this ID for your records',
+                            'Save this for your records',
                             style: textTheme.labelSmall?.copyWith(
                               color: colors.onSurfaceVariant,
                             ),
@@ -239,7 +240,8 @@ class _SuccessScreenState extends State<SuccessScreen>
                         ElevatedButton.icon(
                           onPressed: () {
                             debugPrint('📋 Navigating to My Reports...');
-                            context.go('/my_reports');
+                            context.go('/home');
+                            context.push('/my_reports');
                           },
                           icon: const Icon(Icons.list_alt),
                           label: const Text('View My Reports'),

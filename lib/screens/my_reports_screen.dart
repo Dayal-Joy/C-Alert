@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
@@ -73,6 +74,10 @@ class _MyReportsScreenState extends State<MyReportsScreen> {
         title: const Text('My Reports'),
         elevation: 0,
         backgroundColor: Theme.of(context).colorScheme.surface,
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back),
+          onPressed: () => context.pop(),
+        ),
       ),
       body: Consumer<ReportProvider>(
         builder: (context, reportProvider, _) {
@@ -248,21 +253,34 @@ class _MyReportsScreenState extends State<MyReportsScreen> {
             ? Image.asset(
                 report.imagePath,
                 fit: BoxFit.cover,
-                errorBuilder: (context, error, stackTrace) {
-                  return Center(
-                    child: Icon(
-                      Icons.image_not_supported,
-                      color: Theme.of(context).colorScheme.onSurfaceVariant,
-                    ),
-                  );
-                },
+                errorBuilder: (context, error, stackTrace) =>
+                    const Icon(Icons.image_not_supported),
               )
-            : Center(
-                child: Icon(
-                  Icons.image_not_supported,
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
-                ),
-              ),
+            : (report.imagePath.startsWith('http')
+                  ? Image.network(
+                      report.imagePath,
+                      fit: BoxFit.cover,
+                      loadingBuilder: (context, child, loadingProgress) {
+                        if (loadingProgress == null) return child;
+                        return Center(
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            value: loadingProgress.expectedTotalBytes != null
+                                ? loadingProgress.cumulativeBytesLoaded /
+                                      loadingProgress.expectedTotalBytes!
+                                : null,
+                          ),
+                        );
+                      },
+                      errorBuilder: (context, error, stackTrace) =>
+                          const Icon(Icons.broken_image),
+                    )
+                  : Image.file(
+                      File(report.imagePath),
+                      fit: BoxFit.cover,
+                      errorBuilder: (context, error, stackTrace) =>
+                          const Icon(Icons.image_not_supported),
+                    )),
       ),
     );
   }

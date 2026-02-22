@@ -53,6 +53,7 @@ dependencies:
   flutter_dotenv: ^6.0.0
   flutter_map_heatmap: ^0.0.8
   tflite_flutter: ^0.12.1
+  uuid: ^4.5.2
 
 dev_dependencies:
   flutter_test:

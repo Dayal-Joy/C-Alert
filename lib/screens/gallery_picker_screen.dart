@@ -1,11 +1,11 @@
 import 'dart:io';
 
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_exif_rotation/flutter_exif_rotation.dart';
 import 'package:go_router/go_router.dart';
-import 'package:image/image.dart' as img;
-import 'package:image_picker/image_picker.dart';
-import 'package:permission_handler/permission_handler.dart';
+
+import '../services/exif_service.dart';
 
 /// GalleryPickerScreen - Automatically launches gallery picker
 ///
@@ -25,7 +25,6 @@ class GalleryPickerScreen extends StatefulWidget {
 }
 
 class _GalleryPickerScreenState extends State<GalleryPickerScreen> {
-  final ImagePicker _imagePicker = ImagePicker();
   bool _isProcessing = false;
 
   @override
@@ -34,61 +33,51 @@ class _GalleryPickerScreenState extends State<GalleryPickerScreen> {
     _openGalleryPicker();
   }
 
-  /// Open image picker automatically on screen load
+  /// Open file picker automatically on screen load
   Future<void> _openGalleryPicker() async {
     try {
-      debugPrint('🖼️ Opening gallery picker...');
+      debugPrint('🖼️ Opening file picker...');
 
-      // Request storage permission
-      final storageStatus = await Permission.photos.request();
+      // FilePicker generally handles permissions, but we can check storage if needed.
+      // However, picking a file often grants read permission to that file URI.
 
-      if (storageStatus.isDenied) {
-        debugPrint('❌ Storage permission denied');
-        if (mounted) {
-          _showPermissionDeniedDialog('Storage');
-        }
-        return;
-      }
-
-      if (storageStatus.isPermanentlyDenied) {
-        debugPrint('🚫 Storage permission permanently denied');
-        if (mounted) {
-          _showPermissionPermanentlyDeniedDialog('Storage');
-        }
-        return;
-      }
-
-      debugPrint('✅ Storage permission granted');
-
-      // Pick image from gallery
-      final XFile? pickedFile = await _imagePicker.pickImage(
-        source: ImageSource.gallery,
-        imageQuality: 85,
+      // Pick image from file system using custom extensions to force file browser UI
+      final FilePickerResult? result = await FilePicker.platform.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: ['jpg', 'jpeg', 'png', 'heic', 'webp'],
+        allowMultiple: false,
       );
 
-      if (pickedFile == null) {
-        debugPrint('⚠️ User cancelled gallery picker');
+      if (result == null || result.files.isEmpty) {
+        debugPrint('⚠️ User cancelled file picker');
         if (mounted) {
           _showCancelledDialog();
         }
         return;
       }
 
-      debugPrint('✅ Image selected: ${pickedFile.path}');
+      final String? originalPath = result.files.single.path;
+      if (originalPath == null) {
+        debugPrint('❌ File path is null');
+        if (mounted) _showErrorDialog('Error', 'Selected file has no path');
+        return;
+      }
+
+      debugPrint('✅ Image selected: $originalPath');
 
       // Process selected image
       if (mounted) {
-        _processSelectedImage(pickedFile.path);
+        _processSelectedImage(originalPath);
       }
     } catch (e) {
-      debugPrint('❌ Error opening gallery picker: $e');
+      debugPrint('❌ Error opening file picker: $e');
       if (mounted) {
         _showErrorDialog('Gallery Error', 'Failed to open gallery: $e');
       }
     }
   }
 
-  /// Process selected image - normalize and extract EXIF
+  /// Process selected image - extract EXIF then normalize
   Future<void> _processSelectedImage(String imagePath) async {
     try {
       if (!mounted) return;
@@ -115,17 +104,21 @@ class _GalleryPickerScreenState extends State<GalleryPickerScreen> {
         return;
       }
 
-      // Normalize EXIF rotation
+      // 1. Extract EXIF metadata from ORIGINAL path
+      debugPrint('📊 Extracting EXIF metadata from original file...');
+      final exifMap = await ExifService.readExif(imagePath);
+
+      // Ensure source is set
+      exifMap.putIfAbsent('source', () => 'gallery');
+      exifMap.putIfAbsent('timestamp', () => DateTime.now().toIso8601String());
+
+      // 2. Normalize EXIF rotation for display
       debugPrint('🔄 Normalizing EXIF rotation...');
       final rotatedImageFile = await FlutterExifRotation.rotateImage(
         path: imagePath,
       );
       final rotatedImagePath = rotatedImageFile.path;
       debugPrint('✅ EXIF rotation normalized: $rotatedImagePath');
-
-      // Extract EXIF metadata
-      debugPrint('📊 Extracting EXIF metadata...');
-      final exifMap = await _extractExifMetadata(rotatedImagePath);
 
       if (!mounted) return;
 
@@ -146,56 +139,6 @@ class _GalleryPickerScreenState extends State<GalleryPickerScreen> {
     }
   }
 
-  /// Extract EXIF metadata from image
-  Future<Map<String, dynamic>> _extractExifMetadata(String imagePath) async {
-    try {
-      final File imageFile = File(imagePath);
-      if (!imageFile.existsSync()) {
-        debugPrint(
-          '⚠️ Image file not found during EXIF extraction: $imagePath',
-        );
-        return _createDefaultExifMap();
-      }
-
-      final bytes = await imageFile.readAsBytes();
-      final image = img.decodeImage(bytes);
-
-      if (image == null) {
-        debugPrint('⚠️ Could not decode image for EXIF extraction');
-        return _createDefaultExifMap();
-      }
-
-      // Build EXIF map with available metadata
-      final exifMap = <String, dynamic>{
-        'timestamp': DateTime.now().toIso8601String(),
-        'source': 'gallery',
-        'width': image.width,
-        'height': image.height,
-        'hasAlpha': image.hasAlpha,
-      };
-
-      // Try to extract additional EXIF tags if available
-      try {
-        // The image package stores EXIF data
-        debugPrint('📍 EXIF data structure detected');
-        exifMap['hasExif'] = true;
-      } catch (e) {
-        debugPrint('⚠️ Error extracting specific EXIF tags: $e');
-      }
-
-      debugPrint('📊 EXIF map created: $exifMap');
-      return exifMap;
-    } catch (e) {
-      debugPrint('❌ Error extracting EXIF metadata: $e');
-      return _createDefaultExifMap();
-    }
-  }
-
-  /// Create default EXIF map when extraction fails
-  Map<String, dynamic> _createDefaultExifMap() {
-    return {'timestamp': DateTime.now().toIso8601String(), 'source': 'gallery'};
-  }
-
   /// Show dialog when user cancels gallery picker
   void _showCancelledDialog() {
     showDialog(
@@ -213,69 +156,6 @@ class _GalleryPickerScreenState extends State<GalleryPickerScreen> {
               context.go('/home');
             },
             child: const Text('OK'),
-          ),
-        ],
-      ),
-    );
-  }
-
-  /// Show dialog when storage permission is denied
-  void _showPermissionDeniedDialog(String permission) {
-    showDialog(
-      context: context,
-      barrierDismissible: false,
-      builder: (BuildContext context) => AlertDialog(
-        title: const Text('Permission Required'),
-        content: Text(
-          '$permission permission is required to access gallery. '
-          'Please grant this permission to continue.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () {
-              Navigator.of(context).pop();
-              context.go('/home');
-            },
-            child: const Text('Cancel'),
-          ),
-          ElevatedButton(
-            onPressed: () {
-              Navigator.of(context).pop();
-              _openGalleryPicker(); // Retry
-            },
-            child: const Text('Retry'),
-          ),
-        ],
-      ),
-    );
-  }
-
-  /// Show dialog when storage permission is permanently denied
-  void _showPermissionPermanentlyDeniedDialog(String permission) {
-    showDialog(
-      context: context,
-      barrierDismissible: false,
-      builder: (BuildContext context) => AlertDialog(
-        title: const Text('Permission Permanently Denied'),
-        content: Text(
-          '$permission permission has been permanently denied. '
-          'Please enable it in app settings to access the gallery.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () {
-              Navigator.of(context).pop();
-              context.go('/home');
-            },
-            child: const Text('Cancel'),
-          ),
-          ElevatedButton(
-            onPressed: () {
-              Navigator.of(context).pop();
-              openAppSettings();
-              debugPrint('📲 Opening app settings...');
-            },
-            child: const Text('Open Settings'),
           ),
         ],
       ),

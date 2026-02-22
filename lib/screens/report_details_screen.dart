@@ -1,47 +1,135 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:go_router/go_router.dart';
+import 'package:provider/provider.dart';
+
+import 'dart:io';
 
 import '../providers/report_provider.dart';
+import '../providers/auth_provider.dart';
 
 /// ReportDetailsScreen - Detailed view of a submitted report
-class ReportDetailsScreen extends StatelessWidget {
+class ReportDetailsScreen extends StatefulWidget {
   final Report report;
 
   const ReportDetailsScreen({required this.report, super.key});
 
+  @override
+  State<ReportDetailsScreen> createState() => _ReportDetailsScreenState();
+}
+
+class _ReportDetailsScreenState extends State<ReportDetailsScreen> {
+  late String _currentStatus;
+  bool _isUpdating = false;
+
+  final List<String> _statuses = [
+    'Submitted',
+    'Under Review',
+    'Verified',
+    'In Progress',
+    'Resolved',
+    'Closed',
+    'Rejected',
+  ];
+
+  @override
+  void initState() {
+    super.initState();
+    _currentStatus = widget.report.status;
+  }
+
   Color _getStatusColor(String status) {
-    switch (status) {
+    switch (status.toLowerCase()) {
       case 'verified':
         return Colors.green;
+      case 'submitted':
       case 'pending':
         return Colors.amber;
-      case 'closed':
-        return const Color.fromARGB(255, 245, 55, 55);
-      default:
+      case 'under review':
+        return Colors.orange;
+      case 'in progress':
         return Colors.blue;
+      case 'resolved':
+        return Colors.teal;
+      case 'closed':
+        return Colors.grey;
+      case 'rejected':
+        return Colors.red;
+      default:
+        return Colors.blueGrey;
     }
   }
 
   IconData _getStatusIcon(String status) {
-    switch (status) {
+    switch (status.toLowerCase()) {
       case 'verified':
         return Icons.check_circle;
+      case 'submitted':
       case 'pending':
-        return Icons.schedule;
+        return Icons.assignment;
+      case 'under review':
+        return Icons.search;
+      case 'in progress':
+        return Icons.autorenew;
+      case 'resolved':
+        return Icons.task_alt;
       case 'closed':
         return Icons.done_all;
+      case 'rejected':
+        return Icons.cancel;
       default:
         return Icons.info;
     }
   }
 
+  Future<void> _updateStatus(String newStatus) async {
+    setState(() {
+      _isUpdating = true;
+    });
+
+    try {
+      await context.read<ReportProvider>().updateReportStatus(
+        widget.report.id,
+        newStatus,
+      );
+      setState(() {
+        _currentStatus = newStatus;
+      });
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Status updated to $newStatus')));
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Failed to update status: $e')));
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isUpdating = false;
+        });
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    final statusColor = _getStatusColor(report.status);
-    final statusLabel =
-        report.status[0].toUpperCase() + report.status.substring(1);
-    final score = report.authenticityScore ?? 0.0;
+    final authProvider = context.watch<AuthProvider>();
+    final isAuthority = authProvider.role == 'authority';
+
+    // Always use the latest status from the provider if possible
+    final latestReport = context.watch<ReportProvider>().reports.firstWhere(
+      (r) => r.id == widget.report.id,
+      orElse: () => widget.report,
+    );
+    _currentStatus = latestReport.status;
+
+    final statusColor = _getStatusColor(_currentStatus);
+    final statusLabel = _currentStatus;
+    final score = latestReport.authenticityScore ?? 0.0;
     final percentage = (score * 100).toStringAsFixed(0);
 
     return Scaffold(
@@ -65,15 +153,57 @@ class ReportDetailsScreen extends StatelessWidget {
               ),
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(12),
-                child: report.imagePath.startsWith('assets/')
-                    ? Image.asset(report.imagePath, fit: BoxFit.cover)
-                    : Center(
-                        child: Icon(
-                          Icons.image_not_supported,
-                          size: 48,
-                          color: Theme.of(context).colorScheme.onSurfaceVariant,
-                        ),
-                      ),
+                child: latestReport.imagePath.startsWith('assets/')
+                    ? Image.asset(latestReport.imagePath, fit: BoxFit.cover)
+                    : (latestReport.imagePath.startsWith('http')
+                          ? Image.network(
+                              latestReport.imagePath,
+                              fit: BoxFit.cover,
+                              loadingBuilder:
+                                  (context, child, loadingProgress) {
+                                    if (loadingProgress == null) return child;
+                                    return Center(
+                                      child: CircularProgressIndicator(
+                                        value:
+                                            loadingProgress
+                                                    .expectedTotalBytes !=
+                                                null
+                                            ? loadingProgress
+                                                      .cumulativeBytesLoaded /
+                                                  loadingProgress
+                                                      .expectedTotalBytes!
+                                            : null,
+                                      ),
+                                    );
+                                  },
+                              errorBuilder: (context, error, stackTrace) {
+                                debugPrint(
+                                  '❌ Network Image Error: $error for path: ${latestReport.imagePath}',
+                                );
+                                return Column(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    const Icon(
+                                      Icons.broken_image,
+                                      size: 48,
+                                      color: Colors.grey,
+                                    ),
+                                    Text(
+                                      'Failed to load',
+                                      style: Theme.of(
+                                        context,
+                                      ).textTheme.bodySmall,
+                                    ),
+                                  ],
+                                );
+                              },
+                            )
+                          : Image.file(
+                              File(latestReport.imagePath),
+                              fit: BoxFit.cover,
+                              errorBuilder: (context, error, stackTrace) =>
+                                  const Icon(Icons.error, size: 48),
+                            )),
               ),
             ),
             const SizedBox(height: 24),
@@ -87,7 +217,7 @@ class ReportDetailsScreen extends StatelessWidget {
             ),
             const SizedBox(height: 4),
             SelectableText(
-              report.id,
+              latestReport.id,
               style: Theme.of(context).textTheme.titleMedium?.copyWith(
                 fontFamily: 'monospace',
                 fontWeight: FontWeight.bold,
@@ -96,7 +226,9 @@ class ReportDetailsScreen extends StatelessWidget {
             const SizedBox(height: 24),
 
             // Status and anonymous badge
-            Row(
+            Wrap(
+              spacing: 12,
+              runSpacing: 12,
               children: [
                 Container(
                   padding: const EdgeInsets.symmetric(
@@ -108,9 +240,10 @@ class ReportDetailsScreen extends StatelessWidget {
                     borderRadius: BorderRadius.circular(20),
                   ),
                   child: Row(
+                    mainAxisSize: MainAxisSize.min,
                     children: [
                       Icon(
-                        _getStatusIcon(report.status),
+                        _getStatusIcon(_currentStatus),
                         size: 14,
                         color: statusColor,
                       ),
@@ -125,8 +258,7 @@ class ReportDetailsScreen extends StatelessWidget {
                     ],
                   ),
                 ),
-                const SizedBox(width: 12),
-                if (report.isAnonymous)
+                if (latestReport.isAnonymous)
                   Container(
                     padding: const EdgeInsets.symmetric(
                       horizontal: 12,
@@ -137,8 +269,13 @@ class ReportDetailsScreen extends StatelessWidget {
                       borderRadius: BorderRadius.circular(20),
                     ),
                     child: Row(
+                      mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(Icons.privacy_tip, size: 14, color: Colors.blue),
+                        const Icon(
+                          Icons.privacy_tip,
+                          size: 14,
+                          color: Colors.blue,
+                        ),
                         const SizedBox(width: 4),
                         Text(
                           'Anonymous',
@@ -154,6 +291,63 @@ class ReportDetailsScreen extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 24),
+
+            if (isAuthority) ...[
+              Text(
+                'Change Status',
+                style: Theme.of(
+                  context,
+                ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(height: 12),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                decoration: BoxDecoration(
+                  color: Theme.of(context).colorScheme.surfaceVariant,
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: DropdownButtonHideUnderline(
+                  child: DropdownButton<String>(
+                    value: _statuses.contains(_currentStatus)
+                        ? _currentStatus
+                        : null,
+                    hint: const Text('Select Status'),
+                    isExpanded: true,
+                    items: _statuses.map((String status) {
+                      return DropdownMenuItem<String>(
+                        value: status,
+                        child: Row(
+                          children: [
+                            Icon(
+                              _getStatusIcon(status),
+                              size: 18,
+                              color: _getStatusColor(status),
+                            ),
+                            const SizedBox(width: 12),
+                            Text(status),
+                          ],
+                        ),
+                      );
+                    }).toList(),
+                    onChanged: _isUpdating
+                        ? null
+                        : (String? newValue) {
+                            if (newValue != null &&
+                                newValue != _currentStatus) {
+                              _updateStatus(newValue);
+                            }
+                          },
+                  ),
+                ),
+              ),
+              if (_isUpdating)
+                const Padding(
+                  padding: EdgeInsets.only(top: 8.0),
+                  child: LinearProgressIndicator(),
+                ),
+              const SizedBox(height: 24),
+            ],
 
             // Description
             Text(
@@ -171,7 +365,7 @@ class ReportDetailsScreen extends StatelessWidget {
                 borderRadius: BorderRadius.circular(8),
               ),
               child: Text(
-                report.description,
+                latestReport.description,
                 style: Theme.of(context).textTheme.bodyMedium,
               ),
             ),
@@ -195,7 +389,9 @@ class ReportDetailsScreen extends StatelessWidget {
                   ),
                 ),
                 Text(
-                  DateFormat('MMM dd, yyyy – hh:mm a').format(report.timestamp),
+                  DateFormat(
+                    'MMM dd, yyyy – hh:mm a',
+                  ).format(latestReport.timestamp),
                   style: Theme.of(
                     context,
                   ).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w500),
@@ -212,11 +408,9 @@ class ReportDetailsScreen extends StatelessWidget {
                     color: Theme.of(context).colorScheme.onSurfaceVariant,
                   ),
                 ),
-                Text(
+                const Text(
                   'Crime Incident',
-                  style: Theme.of(
-                    context,
-                  ).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w500),
+                  style: TextStyle(fontWeight: FontWeight.w500, fontSize: 12),
                 ),
               ],
             ),
@@ -245,7 +439,11 @@ class ReportDetailsScreen extends StatelessWidget {
                 children: [
                   Row(
                     children: [
-                      Icon(Icons.location_on, size: 16, color: Colors.red),
+                      const Icon(
+                        Icons.location_on,
+                        size: 16,
+                        color: Colors.red,
+                      ),
                       const SizedBox(width: 8),
                       Text(
                         'GPS Coordinates',
@@ -257,7 +455,7 @@ class ReportDetailsScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    '${report.latitude.toStringAsFixed(6)}, ${report.longitude.toStringAsFixed(6)}',
+                    '${latestReport.latitude.toStringAsFixed(6)}, ${latestReport.longitude.toStringAsFixed(6)}',
                     style: Theme.of(
                       context,
                     ).textTheme.bodySmall?.copyWith(fontFamily: 'monospace'),
@@ -268,7 +466,8 @@ class ReportDetailsScreen extends StatelessWidget {
             const SizedBox(height: 24),
 
             // AI Analysis (if available)
-            if (report.aiLabel != null || report.authenticityScore != null) ...[
+            if (latestReport.aiLabel != null ||
+                latestReport.authenticityScore != null) ...[
               Text(
                 'AI Analysis',
                 style: Theme.of(
@@ -280,12 +479,17 @@ class ReportDetailsScreen extends StatelessWidget {
                 width: double.infinity,
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: (report.aiLabel == 'Real' ? Colors.green : Colors.red)
-                      .withOpacity(0.1),
+                  color:
+                      (latestReport.aiLabel == 'Real'
+                              ? Colors.green
+                              : Colors.red)
+                          .withOpacity(0.1),
                   borderRadius: BorderRadius.circular(8),
                   border: Border.all(
                     color:
-                        (report.aiLabel == 'Real' ? Colors.green : Colors.red)
+                        (latestReport.aiLabel == 'Real'
+                                ? Colors.green
+                                : Colors.red)
                             .withOpacity(0.3),
                   ),
                 ),
@@ -295,24 +499,24 @@ class ReportDetailsScreen extends StatelessWidget {
                     Row(
                       children: [
                         Icon(
-                          report.aiLabel == 'Real'
+                          latestReport.aiLabel == 'Real'
                               ? Icons.check_circle
                               : Icons.warning_amber_rounded,
                           size: 20,
-                          color: report.aiLabel == 'Real'
+                          color: latestReport.aiLabel == 'Real'
                               ? Colors.green
                               : Colors.red,
                         ),
                         const SizedBox(width: 8),
                         Text(
-                          report.aiLabel != null
-                              ? (report.aiLabel == 'Real'
+                          latestReport.aiLabel != null
+                              ? (latestReport.aiLabel == 'Real'
                                     ? 'Real'
                                     : 'Modified (AI/Morphed)')
                               : '${percentage}% Authentic',
                           style: Theme.of(context).textTheme.titleSmall
                               ?.copyWith(
-                                color: report.aiLabel == 'Real'
+                                color: latestReport.aiLabel == 'Real'
                                     ? Colors.green
                                     : Colors.red,
                                 fontWeight: FontWeight.bold,
@@ -321,7 +525,7 @@ class ReportDetailsScreen extends StatelessWidget {
                       ],
                     ),
                     const SizedBox(height: 8),
-                    if (report.authenticityScore != null) ...[
+                    if (latestReport.authenticityScore != null) ...[
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
@@ -344,7 +548,7 @@ class ReportDetailsScreen extends StatelessWidget {
                           minHeight: 6,
                           backgroundColor: Colors.grey.withOpacity(0.2),
                           valueColor: AlwaysStoppedAnimation<Color>(
-                            report.aiLabel == 'Real'
+                            latestReport.aiLabel == 'Real'
                                 ? Colors.green
                                 : Colors.red,
                           ),
@@ -357,37 +561,21 @@ class ReportDetailsScreen extends StatelessWidget {
               const SizedBox(height: 24),
             ],
 
-            // Action buttons
-            FilledButton(
-              onPressed: () {
-                debugPrint('✉️ Contacting law enforcement for ${report.id}');
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text('Law enforcement has been notified'),
-                    duration: Duration(seconds: 2),
-                  ),
-                );
-              },
-              child: const Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(Icons.emergency),
-                  SizedBox(width: 8),
-                  Text('Contact Law Enforcement'),
-                ],
-              ),
-            ),
             const SizedBox(height: 8),
             OutlinedButton(
               onPressed: () {
-                context.go('/my_reports');
+                if (isAuthority) {
+                  context.go('/authorities_dashboard');
+                } else {
+                  context.go('/my_reports');
+                }
               },
-              child: const Row(
+              child: Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Icon(Icons.arrow_back),
-                  SizedBox(width: 8),
-                  Text('Back to Reports'),
+                  const Icon(Icons.arrow_back),
+                  const SizedBox(width: 8),
+                  Text(isAuthority ? 'Back to Dashboard' : 'Back to Reports'),
                 ],
               ),
             ),

@@ -20,6 +20,7 @@ class Report {
   final String? reporterName;
   final String? reporterContact;
   final String status; // pending, verified, closed
+  final String? groupId; // Grouping ID for similar reports
 
   Report({
     required this.id,
@@ -36,11 +37,13 @@ class Report {
     this.reporterName,
     this.reporterContact,
     this.status = 'pending',
+    this.groupId,
   });
 
   Map<String, dynamic> toMap() {
     return {
       'id': id,
+      'case_number': caseNumber,
       'description': description,
       'image_path': imagePath,
       'timestamp': timestamp.toIso8601String(),
@@ -53,6 +56,7 @@ class Report {
       'reporter_name': reporterName,
       'reporter_contact': reporterContact,
       'status': status,
+      'group_id': groupId,
     };
   }
 
@@ -97,6 +101,7 @@ class Report {
       reporterName: m['reporter_name'] as String?,
       reporterContact: m['reporter_contact'] as String?,
       status: m['status'] as String? ?? 'pending',
+      groupId: m['group_id'] as String?,
     );
   }
 }
@@ -146,7 +151,7 @@ class ReportProvider extends ChangeNotifier {
   bool get isLocationLoading => _isLocationLoading;
   String? get locationError => _locationError;
   bool get isUploading => _isUploading;
-  double get uploadProgress => _uploadProgress; 
+  double get uploadProgress => _uploadProgress;
   List<Report> get reports => _reports;
   bool get isRefreshing => _isRefreshing;
 
@@ -239,7 +244,7 @@ class ReportProvider extends ChangeNotifier {
   bool get hasLocationMismatch =>
       _distanceMismatch != null && _distanceMismatch! > 200; // 200m threshold
   double? get distanceMismatch => _distanceMismatch;
-  
+
   /// Fetch current location
   Future<void> fetchCurrentLocation() async {
     try {
@@ -333,7 +338,7 @@ class ReportProvider extends ChangeNotifier {
   }
 
   /// Submit report
-  Future<void> submitReport(Report report) async {
+  Future<Report> submitReport(Report report) async {
     try {
       _isUploading = true;
       _uploadProgress = 0.0;
@@ -366,7 +371,23 @@ class ReportProvider extends ChangeNotifier {
         setUploadProgress(0.5);
       }
 
-      // 3. Create Final Report Object
+      // 3. Find Matching Group (Optional Step)
+      String? matchedGroupId = await SupabaseService().findMatchingGroupId(
+        report.latitude,
+        report.longitude,
+        report.description,
+      );
+
+      // If we found a match, ensure the matched report (and its group) is updated
+      if (matchedGroupId != null) {
+        // This ensures the original report also gets this group_id if it didn't have one
+        await SupabaseService().updateReportGroupId(
+          matchedGroupId,
+          matchedGroupId,
+        );
+      }
+
+      // 4. Create Final Report Object
       final finalReport = Report(
         id: report.id,
         caseNumber: caseNumber,
@@ -382,6 +403,7 @@ class ReportProvider extends ChangeNotifier {
         reporterName: report.reporterName,
         reporterContact: report.reporterContact,
         status: report.status,
+        groupId: matchedGroupId,
       );
 
       setUploadProgress(0.8);
@@ -397,6 +419,8 @@ class ReportProvider extends ChangeNotifier {
 
       _isUploading = false;
       notifyListeners();
+
+      return finalReport;
     } catch (e) {
       _isUploading = false;
       notifyListeners();
@@ -432,6 +456,40 @@ class ReportProvider extends ChangeNotifier {
       debugPrint('❌ Error refreshing reports: $e');
       _isRefreshing = false;
       notifyListeners();
+    }
+  }
+
+  /// Update report status in Supabase and local list
+  Future<void> updateReportStatus(String id, String status) async {
+    try {
+      await SupabaseService().updateReportStatus(id, status);
+
+      // Update local list
+      final index = _reports.indexWhere((r) => r.id == id);
+      if (index != -1) {
+        final r = _reports[index];
+        _reports[index] = Report(
+          id: r.id,
+          caseNumber: r.caseNumber,
+          description: r.description,
+          imagePath: r.imagePath,
+          timestamp: r.timestamp,
+          latitude: r.latitude,
+          longitude: r.longitude,
+          authenticityScore: r.authenticityScore,
+          aiLabel: r.aiLabel,
+          aiConfidence: r.aiConfidence,
+          isAnonymous: r.isAnonymous,
+          reporterName: r.reporterName,
+          reporterContact: r.reporterContact,
+          status: status,
+          groupId: r.groupId,
+        );
+        notifyListeners();
+      }
+    } catch (e) {
+      debugPrint('❌ Error updating report status: $e');
+      rethrow;
     }
   }
 

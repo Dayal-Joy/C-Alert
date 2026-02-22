@@ -3,6 +3,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:provider/provider.dart';
+import 'package:go_router/go_router.dart';
 import '../providers/report_provider.dart';
 
 /// Embedded Heatmap Widget for use in other screens (e.g. HomeScreen)
@@ -231,6 +232,21 @@ class _HeatmapWidgetState extends State<HeatmapWidget> {
                     style: TextStyle(fontSize: 10, color: Colors.red),
                   ),
                 ],
+              ),
+              const Divider(height: 20),
+              GestureDetector(
+                onTap: () {
+                  // Go back to the choice screen
+                  context.go('/');
+                },
+                child: Text(
+                  'Change role',
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: Theme.of(context).colorScheme.primary,
+                    decoration: TextDecoration.underline,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
               ),
             ],
           ),

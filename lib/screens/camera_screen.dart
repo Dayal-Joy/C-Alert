@@ -4,7 +4,7 @@ import 'package:flutter_exif_rotation/flutter_exif_rotation.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image/image.dart' as img;
 import 'package:permission_handler/permission_handler.dart';
-import 'package:image_picker/image_picker.dart';
+
 import 'package:file_picker/file_picker.dart';
 import 'package:geolocator/geolocator.dart';
 import 'dart:io';
@@ -307,69 +307,51 @@ class _CameraScreenState extends State<CameraScreen> {
   /// Pick an image from the gallery and navigate to preview
   Future<void> _pickFromGallery() async {
     try {
-      final ImagePicker picker = ImagePicker();
-      XFile? picked;
+      // Use FilePicker to select image as a raw file to force file browser and preserve EXIF metadata
+      // Using FileType.custom with extensions avoids the "Complete action using Global/Photos/Gallery" dialog
+      final result = await FilePicker.platform.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: ['jpg', 'jpeg', 'png', 'heic', 'webp'],
+        allowMultiple: false,
+      );
 
-      // Try ImagePicker first (mobile). On desktop this may throw UnsupportedOperation.
-      try {
-        picked = await picker.pickImage(
-          source: ImageSource.gallery,
-          imageQuality: 85,
-        );
-      } catch (e) {
-        // Fallback to FilePicker for desktop / unsupported platforms
-        if (e is UnsupportedError || e.toString().contains('Unsupported')) {
-          final result = await FilePicker.platform.pickFiles(
-            type: FileType.image,
-            allowMultiple: false,
-          );
-          if (result == null || result.files.isEmpty) return; // user cancelled
-          final path = result.files.single.path;
-          if (path == null) return;
-
-          // Normalize EXIF rotation and get a stable file path
-          final rotated = await FlutterExifRotation.rotateImage(path: path);
-          final rotatedPath = rotated.path;
-
-          // Save last picked path for thumbnail
-          if (mounted) setState(() => _lastPickedImagePath = rotatedPath);
-
-          final exifMap = await _extractExifData(rotatedPath);
-          if (!mounted) return;
-
-          // Navigate to preview with same extras as camera capture
-          context.push(
-            '/preview',
-            extra: {'imagePath': rotatedPath, 'rawExifMap': exifMap},
-          );
-          return;
-        }
-
-        rethrow; // other errors rethrow
+      if (result == null || result.files.isEmpty) {
+        debugPrint('⚠️ User cancelled file picker');
+        return;
       }
 
-      if (picked == null) return; // user cancelled
+      final String? originalPath = result.files.single.path;
+      if (originalPath == null) {
+        debugPrint('❌ File path is null');
+        return;
+      }
 
-      // Normalize EXIF rotation and get a stable file path
-      final rotated = await FlutterExifRotation.rotateImage(path: picked.path);
+      debugPrint('✅ Image selected: $originalPath');
+
+      // 1. Extract EXIF data from the ORIGINAL file immediately
+      // This is crucial to get GPS data before any processing/rotation
+      // which might strip metadata.
+      final exifMap = await _extractExifData(originalPath);
+
+      // 2. Normalize EXIF rotation for display
+      final rotated = await FlutterExifRotation.rotateImage(path: originalPath);
       final rotatedPath = rotated.path;
 
       // Save last picked path for thumbnail
       if (mounted) setState(() => _lastPickedImagePath = rotatedPath);
 
-      final exifMap = await _extractExifData(rotatedPath);
-
       if (!mounted) return;
 
-      // Navigate to preview with same extras as camera capture
+      // 3. Navigate to preview with the originally extracted EXIF data
       context.push(
         '/preview',
         extra: {'imagePath': rotatedPath, 'rawExifMap': exifMap},
       );
     } catch (e) {
       debugPrint('❌ Error picking from gallery: $e');
-      if (mounted)
+      if (mounted) {
         _showErrorDialog('Gallery Error', 'Failed to pick image: $e');
+      }
     }
   }
 

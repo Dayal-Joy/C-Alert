@@ -21,29 +21,6 @@ class HomeScreen extends StatelessWidget {
     final Size screenSize = MediaQuery.of(context).size;
 
     return Scaffold(
-      // AppBar with police badge icon
-      appBar: AppBar(
-        title: const Text(
-          'C-Alert',
-          style: TextStyle(fontWeight: FontWeight.bold),
-        ),
-        centerTitle: true,
-        elevation: 2,
-        actions: [
-          // Police badge icon on the right
-          Padding(
-            padding: const EdgeInsets.all(12.0),
-            child: Container(
-              decoration: BoxDecoration(
-                color: colors.errorContainer,
-                borderRadius: BorderRadius.circular(50),
-              ),
-              child: Icon(Icons.security, color: colors.error),
-            ),
-          ),
-        ],
-      ),
-
       body: SafeArea(
         child: LayoutBuilder(
           builder: (context, constraints) {
@@ -60,9 +37,8 @@ class HomeScreen extends StatelessWidget {
                       mainAxisAlignment: MainAxisAlignment.center,
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        // Welcome Header
                         Text(
-                          'Welcome Back!',
+                          'C-Alert',
                           style: textTheme.headlineSmall?.copyWith(
                             fontWeight: FontWeight.bold,
                             color: colors.onBackground,

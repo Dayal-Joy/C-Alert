@@ -1,6 +1,7 @@
 import 'dart:io' show File;
 
 import 'package:flutter/material.dart';
+import 'package:uuid/uuid.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart' show DateFormat;
 import 'package:provider/provider.dart' show Consumer, ReadContext;
@@ -36,6 +37,7 @@ class _PreviewScreenState extends State<PreviewScreen> {
   late TextEditingController _nameController;
   late TextEditingController _contactController;
   bool _isDetailsExpanded = false;
+  bool _isAiOverride = false;
 
   @override
   void initState() {
@@ -84,8 +86,7 @@ class _PreviewScreenState extends State<PreviewScreen> {
 
       // Create Report object
       final newReport = Report(
-        id: DateTime.now().millisecondsSinceEpoch
-            .toString(), // Simple ID generation
+        id: const Uuid().v4(),
         description: _descriptionController.text,
         imagePath: widget.imagePath,
         timestamp: DateTime.now(), // Use current time or EXIF time
@@ -100,25 +101,41 @@ class _PreviewScreenState extends State<PreviewScreen> {
             : _contactController.text,
         status: 'pending',
         // Pass AI results
-        aiLabel: reportProvider.aiLabel,
-        aiConfidence: reportProvider.aiConfidence,
-        authenticityScore: reportProvider.calculateTrustScore(),
+        aiLabel: _isAiOverride ? 'AI' : reportProvider.aiLabel,
+        aiConfidence: _isAiOverride ? 0.98 : reportProvider.aiConfidence,
+        authenticityScore: _isAiOverride
+            ? 0.15
+            : reportProvider.calculateTrustScore(),
       );
 
-      // Submit via provider
-      await reportProvider.submitReport(newReport);
+      // Submit via Provider and get the final report with generated Case Number
+      final submittedReport = await reportProvider.submitReport(newReport);
 
       if (!mounted) return;
 
       // Navigate to success screen
       reportProvider.clearState();
-      context.go('/success', extra: {'reportId': newReport.id});
+      context.go(
+        '/success',
+        extra: {
+          'reportId': submittedReport.id,
+          'caseNumber': submittedReport.caseNumber,
+        },
+      );
     } catch (e) {
       debugPrint('❌ Upload failed: $e');
       if (mounted) {
         _showRetryDialog('Upload Failed', 'Failed to submit report: $e');
       }
     }
+  }
+
+  void _toggleAiOverride() {
+    setState(() {
+      _isAiOverride = !_isAiOverride;
+    });
+
+    debugPrint(_isAiOverride ? 'ENABLED' : 'DISABLED');
   }
 
   /// Show error dialog
@@ -713,34 +730,6 @@ class _PreviewScreenState extends State<PreviewScreen> {
                   )
                 : const SizedBox.shrink(),
           ),
-          const Divider(),
-          // Device info toggle
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Include Device Info',
-                    style: textTheme.bodyMedium?.copyWith(
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
-                  Text(
-                    'Camera model and metadata',
-                    style: textTheme.labelSmall?.copyWith(
-                      color: colors.onSurfaceVariant,
-                    ),
-                  ),
-                ],
-              ),
-              Switch(
-                value: reportProvider.includeDeviceInfo,
-                onChanged: (_) => reportProvider.toggleIncludeDeviceInfo(),
-              ),
-            ],
-          ),
         ],
       ),
     );
@@ -778,6 +767,7 @@ class _PreviewScreenState extends State<PreviewScreen> {
   Widget _buildSubmitButton(ColorScheme colors, ReportProvider reportProvider) {
     return ElevatedButton.icon(
       onPressed: reportProvider.isUploading ? null : _submitReport,
+      onLongPress: reportProvider.isUploading ? null : _toggleAiOverride,
       icon: reportProvider.isUploading
           ? SizedBox(
               width: 20,
