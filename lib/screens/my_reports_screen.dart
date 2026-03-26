@@ -6,15 +6,7 @@ import 'package:go_router/go_router.dart';
 
 import '../providers/report_provider.dart';
 
-/// MyReportsScreen - Displays user's submitted reports
-///
-/// Features:
-/// - List of submitted reports with thumbnails
-/// - Description preview and timestamps
-/// - Authenticity scores
-/// - Pull-to-refresh functionality
-/// - Empty state with illustration
-/// - Tap to view detailed report
+/// MyReportsScreen - Displays user's submitted reports with a premium interface
 class MyReportsScreen extends StatefulWidget {
   const MyReportsScreen({super.key});
 
@@ -23,19 +15,10 @@ class MyReportsScreen extends StatefulWidget {
 }
 
 class _MyReportsScreenState extends State<MyReportsScreen> {
-  late final RefreshController _refreshController;
-
   @override
   void initState() {
     super.initState();
-    _refreshController = RefreshController(initialRefresh: true);
     _loadReports();
-  }
-
-  @override
-  void dispose() {
-    _refreshController.dispose();
-    super.dispose();
   }
 
   /// Load reports on initial load
@@ -43,10 +26,8 @@ class _MyReportsScreenState extends State<MyReportsScreen> {
     try {
       if (!mounted) return;
       await context.read<ReportProvider>().refreshReports();
-      _refreshController.refreshCompleted();
     } catch (e) {
       debugPrint('❌ Error loading reports: $e');
-      _refreshController.refreshFailed();
     }
   }
 
@@ -54,58 +35,60 @@ class _MyReportsScreenState extends State<MyReportsScreen> {
   Future<void> _onRefresh() async {
     try {
       await context.read<ReportProvider>().refreshReports();
-      _refreshController.refreshCompleted();
     } catch (e) {
       debugPrint('❌ Error during refresh: $e');
-      _refreshController.refreshFailed();
     }
-  }
-
-  /// Navigate to report details
-  void _navigateToDetails(Report report) {
-    debugPrint('👁️ Viewing report: ${report.id}');
-    context.push('/report_details', extra: report);
   }
 
   @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('My Reports'),
-        elevation: 0,
-        backgroundColor: Theme.of(context).colorScheme.surface,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back),
-          onPressed: () => context.pop(),
-        ),
-      ),
+      backgroundColor: colors.surfaceVariant.withOpacity(0.3),
       body: Consumer<ReportProvider>(
         builder: (context, reportProvider, _) {
-          // Empty state
-          if (reportProvider.reports.isEmpty && !reportProvider.isRefreshing) {
-            return RefreshIndicator(
-              onRefresh: _onRefresh,
-              child: SingleChildScrollView(
-                physics: const AlwaysScrollableScrollPhysics(),
-                child: SizedBox(
-                  height: MediaQuery.of(context).size.height - 100,
-                  child: _buildEmptyState(context),
-                ),
-              ),
-            );
-          }
+          final reports = reportProvider.reports;
 
-          // Reports list
           return RefreshIndicator(
             onRefresh: _onRefresh,
-            child: ListView.builder(
+            displacement: 100,
+            edgeOffset: 150,
+            color: colors.primary,
+            child: CustomScrollView(
               physics: const AlwaysScrollableScrollPhysics(),
-              padding: const EdgeInsets.symmetric(vertical: 8),
-              itemCount: reportProvider.reports.length,
-              itemBuilder: (context, index) {
-                final report = reportProvider.reports[index];
-                return _buildReportCard(context, report);
-              },
+              slivers: [
+                _buildSliverAppBar(context, colors, textTheme, reports.length),
+
+                if (reports.isEmpty && !reportProvider.isRefreshing)
+                  SliverFillRemaining(
+                    hasScrollBody: false,
+                    child: _buildEmptyState(context, colors, textTheme),
+                  )
+                else if (reportProvider.isRefreshing && reports.isEmpty)
+                  const SliverFillRemaining(
+                    child: Center(child: CircularProgressIndicator()),
+                  )
+                else
+                  SliverPadding(
+                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 100),
+                    sliver: SliverList(
+                      delegate: SliverChildBuilderDelegate((context, index) {
+                        final report = reports[index];
+                        return Padding(
+                          padding: const EdgeInsets.only(bottom: 16),
+                          child: _buildModernReportCard(
+                            context,
+                            report,
+                            colors,
+                            textTheme,
+                          ),
+                        );
+                      }, childCount: reports.length),
+                    ),
+                  ),
+              ],
             ),
           );
         },
@@ -113,295 +96,432 @@ class _MyReportsScreenState extends State<MyReportsScreen> {
     );
   }
 
-  /// Build empty state widget
-  Widget _buildEmptyState(BuildContext context) {
-    return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          // Illustration placeholder
-          Container(
-            width: 120,
-            height: 120,
-            decoration: BoxDecoration(
-              color: Theme.of(context).colorScheme.surfaceVariant,
-              shape: BoxShape.circle,
-            ),
-            child: Center(
-              child: Icon(
-                Icons.description_outlined,
-                size: 60,
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
-              ),
-            ),
-          ),
-          const SizedBox(height: 24),
-          // Empty state text
-          Text(
-            'No Reports Submitted Yet',
-            style: Theme.of(
-              context,
-            ).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold),
-            textAlign: TextAlign.center,
-          ),
-          const SizedBox(height: 12),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 24),
-            child: Text(
-              'Your crime reports will appear here once you submit them.',
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
-              ),
-              textAlign: TextAlign.center,
-            ),
-          ),
-          const SizedBox(height: 32),
-          // CTA button - open camera directly
-          FilledButton.icon(
-            onPressed: () => context.push('/camera'),
-            icon: const Icon(Icons.add),
-            label: const Text('Submit Your First Report'),
-          ),
+  Widget _buildSliverAppBar(
+    BuildContext context,
+    ColorScheme colors,
+    TextTheme textTheme,
+    int reportCount,
+  ) {
+    return SliverAppBar(
+      expandedHeight: 220,
+      pinned: true,
+      stretch: true,
+      backgroundColor: colors.primary,
+      elevation: 0,
+      leading: IconButton(
+        icon: const Icon(
+          Icons.arrow_back_ios_new,
+          color: Colors.white,
+          size: 20,
+        ),
+        onPressed: () => context.pop(),
+      ),
+      flexibleSpace: FlexibleSpaceBar(
+        stretchModes: const [
+          StretchMode.zoomBackground,
+          StretchMode.blurBackground,
         ],
+        centerTitle: true,
+        title: Text(
+          'My Reports',
+          style: textTheme.titleLarge?.copyWith(
+            color: Colors.white,
+            fontWeight: FontWeight.bold,
+            letterSpacing: 0.5,
+          ),
+        ),
+        background: Stack(
+          fit: StackFit.expand,
+          children: [
+            // Gradient Background
+            Container(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [
+                    colors.primary,
+                    colors.primary.withBlue(colors.primary.blue + 30),
+                    colors.primaryContainer,
+                  ],
+                ),
+              ),
+            ),
+            // Decorative elements
+            Positioned(
+              right: -60,
+              top: -20,
+              child: Container(
+                width: 250,
+                height: 250,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: Colors.white.withOpacity(0.05),
+                ),
+              ),
+            ),
+            Positioned(
+              left: -30,
+              bottom: -30,
+              child: Container(
+                width: 150,
+                height: 150,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: Colors.white.withOpacity(0.03),
+                ),
+              ),
+            ),
+            Positioned(
+              right: 20,
+              bottom: 40,
+              child: Icon(
+                Icons.security_outlined,
+                size: 100,
+                color: Colors.white.withOpacity(0.05),
+              ),
+            ),
+            // Stats overlay
+            Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                const SizedBox(height: 40),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 20,
+                    vertical: 10,
+                  ),
+                  decoration: BoxDecoration(
+                    color: Colors.black.withOpacity(0.15),
+                    borderRadius: BorderRadius.circular(30),
+                    border: Border.all(color: Colors.white.withOpacity(0.2)),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(
+                        Icons.assignment_turned_in,
+                        color: Colors.white,
+                        size: 16,
+                      ),
+                      const SizedBox(width: 8),
+                      Text(
+                        '$reportCount Total Submissions',
+                        style: textTheme.labelLarge?.copyWith(
+                          color: Colors.white,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 20),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }
 
-  /// Build report list card
-  Widget _buildReportCard(BuildContext context, Report report) {
-    return GestureDetector(
-      onTap: () => _navigateToDetails(report),
-      child: Card(
-        margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-        child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: Row(
-            children: [
-              // Thumbnail
-              _buildThumbnail(report),
-              const SizedBox(width: 12),
-              // Report details
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    // Description preview
-                    Text(
-                      report.description,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                        fontWeight: FontWeight.w500,
+  Widget _buildModernReportCard(
+    BuildContext context,
+    Report report,
+    ColorScheme colors,
+    TextTheme textTheme,
+  ) {
+    return Container(
+      decoration: BoxDecoration(
+        color: colors.surface,
+        borderRadius: BorderRadius.circular(24),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.04),
+            blurRadius: 15,
+            offset: const Offset(0, 6),
+          ),
+        ],
+      ),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: () => context.push('/report_details', extra: report),
+          borderRadius: BorderRadius.circular(24),
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // Thumbnail with Hero
+                Hero(
+                  tag: 'img_${report.id}',
+                  child: Container(
+                    width: 90,
+                    height: 90,
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(18),
+                      image: DecorationImage(
+                        image: _getImageProvider(report.imagePath),
+                        fit: BoxFit.cover,
                       ),
-                    ),
-                    const SizedBox(height: 8),
-                    // Timestamp and status
-                    Row(
-                      children: [
-                        // Timestamp
-                        Icon(
-                          Icons.access_time,
-                          size: 14,
-                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withOpacity(0.1),
+                          blurRadius: 8,
+                          offset: const Offset(0, 2),
                         ),
-                        const SizedBox(width: 4),
-                        Text(
-                          _formatTimestamp(report.timestamp),
-                          style: Theme.of(context).textTheme.labelSmall
-                              ?.copyWith(
-                                color: Theme.of(
-                                  context,
-                                ).colorScheme.onSurfaceVariant,
-                              ),
-                        ),
-                        const SizedBox(width: 16),
-                        // Status badge
-                        _buildStatusBadge(context, report),
                       ],
                     ),
-                    const SizedBox(height: 8),
-                    // Authenticity score (if available)
-                    if (report.authenticityScore != null)
-                      _buildAuthenticityScore(context, report),
-                  ],
+                  ),
                 ),
-              ),
-              // Chevron
-              Icon(
-                Icons.chevron_right,
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
-              ),
-            ],
+                const SizedBox(width: 16),
+                // Report Info
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 4,
+                            ),
+                            decoration: BoxDecoration(
+                              color: colors.primaryContainer.withOpacity(0.4),
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: Text(
+                              report.caseNumber ?? 'ID-PENDING',
+                              style: textTheme.labelSmall?.copyWith(
+                                fontWeight: FontWeight.bold,
+                                color: colors.primary,
+                              ),
+                            ),
+                          ),
+                          _buildModernStatusBadge(
+                            report.status,
+                            colors,
+                            textTheme,
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 10),
+                      Text(
+                        report.description,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.bold,
+                          letterSpacing: -0.2,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Row(
+                        children: [
+                          Icon(
+                            Icons.calendar_today_outlined,
+                            size: 12,
+                            color: colors.outline,
+                          ),
+                          const SizedBox(width: 4),
+                          Text(
+                            _formatTimestamp(report.timestamp),
+                            style: textTheme.labelSmall?.copyWith(
+                              color: colors.outline,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      // Authenticity Indicator
+                      if (report.aiLabel != null)
+                        _buildAuthenticityIndicator(report, colors, textTheme),
+                    ],
+                  ),
+                ),
+                const Icon(
+                  Icons.arrow_forward_ios,
+                  size: 14,
+                  color: Colors.grey,
+                ),
+              ],
+            ),
           ),
         ),
       ),
     );
   }
 
-  /// Build thumbnail widget
-  Widget _buildThumbnail(Report report) {
-    return Container(
-      width: 80,
-      height: 80,
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(8),
-        color: Theme.of(context).colorScheme.surfaceVariant,
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(8),
-        child: report.imagePath.startsWith('assets/')
-            ? Image.asset(
-                report.imagePath,
-                fit: BoxFit.cover,
-                errorBuilder: (context, error, stackTrace) =>
-                    const Icon(Icons.image_not_supported),
-              )
-            : (report.imagePath.startsWith('http')
-                  ? Image.network(
-                      report.imagePath,
-                      fit: BoxFit.cover,
-                      loadingBuilder: (context, child, loadingProgress) {
-                        if (loadingProgress == null) return child;
-                        return Center(
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            value: loadingProgress.expectedTotalBytes != null
-                                ? loadingProgress.cumulativeBytesLoaded /
-                                      loadingProgress.expectedTotalBytes!
-                                : null,
-                          ),
-                        );
-                      },
-                      errorBuilder: (context, error, stackTrace) =>
-                          const Icon(Icons.broken_image),
-                    )
-                  : Image.file(
-                      File(report.imagePath),
-                      fit: BoxFit.cover,
-                      errorBuilder: (context, error, stackTrace) =>
-                          const Icon(Icons.image_not_supported),
-                    )),
-      ),
-    );
-  }
+  Widget _buildModernStatusBadge(
+    String status,
+    ColorScheme colors,
+    TextTheme textTheme,
+  ) {
+    Color color;
+    IconData icon;
 
-  /// Build status badge
-  Widget _buildStatusBadge(BuildContext context, Report report) {
-    final statusColor = _getStatusColor(report.status);
-    final statusLabel =
-        report.status[0].toUpperCase() +
-        report.status.substring(1); // Capitalize first letter
+    switch (status.toLowerCase()) {
+      case 'verified':
+        color = Colors.green;
+        icon = Icons.verified_user;
+        break;
+      case 'pending':
+        color = Colors.orange;
+        icon = Icons.pending_actions;
+        break;
+      case 'closed':
+        color = Colors.grey;
+        icon = Icons.lock_outline;
+        break;
+      default:
+        color = colors.primary;
+        icon = Icons.info_outline;
+    }
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
-        color: statusColor.withOpacity(0.2),
-        borderRadius: BorderRadius.circular(4),
+        color: color.withOpacity(0.1),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: color.withOpacity(0.2), width: 1),
       ),
-      child: Text(
-        statusLabel,
-        style: Theme.of(context).textTheme.labelSmall?.copyWith(
-          color: statusColor,
-          fontWeight: FontWeight.bold,
-        ),
-      ),
-    );
-  }
-
-  /// Get status color
-  Color _getStatusColor(String status) {
-    switch (status) {
-      case 'verified':
-        return Colors.green;
-      case 'pending':
-        return Colors.amber;
-      case 'closed':
-        return Colors.grey;
-      default:
-        return Colors.blue;
-    }
-  }
-
-  /// Build authenticity score widget
-  Widget _buildAuthenticityScore(BuildContext context, Report report) {
-    if (report.aiLabel != null) {
-      final isReal = report.aiLabel == 'Real';
-      return Row(
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(
-            isReal ? Icons.check_circle : Icons.warning_amber_rounded,
-            size: 14,
-            color: isReal ? Colors.green : Colors.red,
-          ),
+          Icon(icon, size: 12, color: color),
           const SizedBox(width: 4),
           Text(
-            isReal ? 'Real' : 'Modified (AI/Morphed)',
-            style: Theme.of(context).textTheme.labelSmall?.copyWith(
-              color: isReal ? Colors.green : Colors.red,
+            status.toUpperCase(),
+            style: textTheme.labelSmall?.copyWith(
+              color: color,
+              fontWeight: FontWeight.bold,
+              fontSize: 9,
             ),
           ),
         ],
-      );
-    }
-
-    // Fallback for reports with only score but no label (legacy)
-    final score = report.authenticityScore ?? 0.0;
-    final percentage = (score * 100).toStringAsFixed(0);
-    final scoreColor = score >= 0.8
-        ? Colors.green
-        : score >= 0.6
-        ? Colors.amber
-        : Colors.red;
-
-    return Row(
-      children: [
-        Icon(Icons.verified_outlined, size: 14, color: scoreColor),
-        const SizedBox(width: 4),
-        Text(
-          'Authenticity: $percentage%',
-          style: Theme.of(
-            context,
-          ).textTheme.labelSmall?.copyWith(color: scoreColor),
-        ),
-      ],
+      ),
     );
   }
 
-  /// Format timestamp to readable format
+  Widget _buildAuthenticityIndicator(
+    Report report,
+    ColorScheme colors,
+    TextTheme textTheme,
+  ) {
+    final bool isReal = report.aiLabel == 'Real';
+    final Color color = isReal ? Colors.teal : Colors.deepOrange;
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        color: color.withOpacity(0.05),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            isReal ? Icons.check_circle_outline : Icons.warning_amber_rounded,
+            size: 14,
+            color: color,
+          ),
+          const SizedBox(width: 6),
+          Text(
+            isReal ? 'Verified Content' : 'Modified Content',
+            style: textTheme.labelSmall?.copyWith(
+              color: color,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildEmptyState(
+    BuildContext context,
+    ColorScheme colors,
+    TextTheme textTheme,
+  ) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(32.0),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Container(
+              padding: const EdgeInsets.all(30),
+              decoration: BoxDecoration(
+                color: colors.primaryContainer.withOpacity(0.2),
+                shape: BoxShape.circle,
+              ),
+              child: Icon(
+                Icons.assignment_outlined,
+                size: 80,
+                color: colors.primary.withOpacity(0.4),
+              ),
+            ),
+            const SizedBox(height: 32),
+            Text(
+              'No Reports Yet',
+              style: textTheme.headlineSmall?.copyWith(
+                fontWeight: FontWeight.bold,
+                letterSpacing: -0.5,
+              ),
+            ),
+            const SizedBox(height: 12),
+            Text(
+              'Your submitted reports will appear here once you start helping the community.',
+              textAlign: TextAlign.center,
+              style: textTheme.bodyMedium?.copyWith(
+                color: colors.outline,
+                height: 1.5,
+              ),
+            ),
+            const SizedBox(height: 40),
+            ElevatedButton.icon(
+              onPressed: () => context.push('/camera'),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: colors.primary,
+                foregroundColor: Colors.white,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 24,
+                  vertical: 16,
+                ),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                elevation: 4,
+                shadowColor: colors.primary.withOpacity(0.4),
+              ),
+              icon: const Icon(Icons.add_a_photo, size: 20),
+              label: const Text(
+                'Submit Your First Report',
+                style: TextStyle(fontWeight: FontWeight.bold),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  ImageProvider _getImageProvider(String path) {
+    if (path.startsWith('assets/')) return AssetImage(path);
+    if (path.startsWith('http')) return NetworkImage(path);
+    return FileImage(File(path));
+  }
+
   String _formatTimestamp(DateTime timestamp) {
     final now = DateTime.now();
     final difference = now.difference(timestamp);
 
-    if (difference.inMinutes < 1) {
-      return 'Just now';
-    } else if (difference.inMinutes < 60) {
-      return '${difference.inMinutes}m ago';
-    } else if (difference.inHours < 24) {
-      return '${difference.inHours}h ago';
-    } else if (difference.inDays < 7) {
-      return '${difference.inDays}d ago';
-    } else {
-      return DateFormat('MMM dd, yyyy').format(timestamp);
-    }
-  }
-}
-
-/// Simple RefreshController for managing refresh state
-class RefreshController {
-  final bool initialRefresh;
-  VoidCallback? _onRefreshCompleted;
-
-  RefreshController({this.initialRefresh = false});
-
-  void dispose() {
-    _onRefreshCompleted = null;
-  }
-
-  void refreshCompleted() {
-    _onRefreshCompleted?.call();
-  }
-
-  void refreshFailed() {
-    // Handle refresh failure
+    if (difference.inMinutes < 1) return 'Just now';
+    if (difference.inMinutes < 60) return '${difference.inMinutes}m ago';
+    if (difference.inHours < 24) return '${difference.inHours}h ago';
+    if (difference.inDays < 7) return '${difference.inDays}d ago';
+    return DateFormat('MMM dd, yyyy').format(timestamp);
   }
 }
