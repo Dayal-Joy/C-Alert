@@ -308,6 +308,13 @@ class _CameraScreenState extends State<CameraScreen> {
   Future<void> _pickFromGallery() async {
     try {
       // Use FilePicker to select image as a raw file to force file browser and preserve EXIF metadata
+      
+      // Request ACCESS_MEDIA_LOCATION to prevent Android from scrubbing GPS EXIF data
+      final permissionStatus = await Permission.accessMediaLocation.request();
+      if (permissionStatus.isDenied || permissionStatus.isPermanentlyDenied) {
+        debugPrint('⚠️ Media Location permission denied. GPS metadata may be scrubbed by Android.');
+      }
+
       // Using FileType.custom with extensions avoids the "Complete action using Global/Photos/Gallery" dialog
       final result = await FilePicker.platform.pickFiles(
         type: FileType.custom,

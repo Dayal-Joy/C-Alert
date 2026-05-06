@@ -4,6 +4,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_exif_rotation/flutter_exif_rotation.dart';
 import 'package:go_router/go_router.dart';
+import 'package:permission_handler/permission_handler.dart';
 
 import '../services/exif_service.dart';
 
@@ -40,6 +41,12 @@ class _GalleryPickerScreenState extends State<GalleryPickerScreen> {
 
       // FilePicker generally handles permissions, but we can check storage if needed.
       // However, picking a file often grants read permission to that file URI.
+      
+      // Request ACCESS_MEDIA_LOCATION to prevent Android from scrubbing GPS EXIF data
+      final permissionStatus = await Permission.accessMediaLocation.request();
+      if (permissionStatus.isDenied || permissionStatus.isPermanentlyDenied) {
+        debugPrint('⚠️ Media Location permission denied. GPS metadata may be scrubbed by Android.');
+      }
 
       // Pick image from file system using custom extensions to force file browser UI
       final FilePickerResult? result = await FilePicker.platform.pickFiles(
